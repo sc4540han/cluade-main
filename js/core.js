@@ -1,6 +1,6 @@
 /* 자율주차 시뮬레이터 엔진: 화면과 무관한 순수 계산부 (단위: m, rad, s)
    좌표계: x 오른쪽, y 아래쪽. 차량 자세 (x, y, th)는 뒤차축 중심 기준. */
-(function (root) {
+(function boot(root) {
   'use strict';
   const CAR = { wb: 2.6, front: 3.5, rear: 0.9, w: 1.8, maxSteer: 0.663 }; // 전장 4.4 m, 전폭 1.8 m
   const KMAX = Math.tan(CAR.maxSteer) / CAR.wb;  // 제어기가 쓸 수 있는 최대 곡률
@@ -256,8 +256,8 @@
     constructor(params) { this.p = { W: 48, H: 39, stallW: 2.1, aisle: 4.6, fill: .7, rearIn: true, margin: .07, noise: 1, localize: true, safety: true, strategy: 'near', auto: true, seed: 7, ...params }; this.reset(); }
     reset() {
       this.r = rng(this.p.seed); this.L = makeLayout(this.p); this.t = 0;
-      this.cars = new Map(); this.carts = new Map(); this.ped = null; this.ego = null; this.log = []; this.want = null; this.wait = .5; this.full = false;
-      this.stats = { parked: 0, left: 0, hit: 0, stops: 0, time: 0, len: 0, cusps: 0, err: 0 };
+      this.cars = new Map(); this.carts = new Map(); this.ped = null; this.fallen = null; this.falls = 0; this.ego = null; this.log = []; this.want = null; this.wait = .5; this.full = false;
+      this.stats = { parked: 0, left: 0, hit: 0, people: 0, off: 0, stops: 0, time: 0, len: 0, cusps: 0, err: 0 };
       const ids = this.L.stalls.map(s => s.id);
       for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
       for (const id of ids.slice(0, Math.round(ids.length * this.p.fill))) this.addCar(id);
@@ -316,11 +316,16 @@
       }
     }
     sendPed() {
-      const e = this.ego; if (!e || this.ped) return false;
+      const e = this.ego; if (!e || this.ped || this.fallen) return false;
       const P = e.plan.path, q = P[Math.min(P.length - 1, e.i + 75)];
       if (!q || P[e.i].tag !== 'drive' || q.tag !== 'drive' || q.y > this.L.H - 1) return false;
-      const nx = -Math.sin(q.th), ny = Math.cos(q.th), w = this.L.aisle / 2 - .3;
-      this.ped = { x: q.x - nx * w, y: q.y - ny * w, nx, ny, left: 2 * w }; this.say('인지', '보행자가 통로에 들어섰습니다'); return true;
+      const sg = this.driver && this.r() < .5 ? -1 : 1, nx = -Math.sin(q.th) * sg, ny = Math.cos(q.th) * sg, w = this.L.aisle / 2 - .3;
+      this.ped = { x: q.x - nx * w, y: q.y - ny * w, nx, ny, left: 2 * w, w2: 2 * w, sp: this.driver ? .8 + this.r() * .8 : 1.2 }; e.sent = { ...this.ped, at: e.i, stop: -1, hold: 0 }; this.say('인지', '보행자가 통로에 들어섰습니다'); return true;
+    }
+    watch(dt) { // 지도에 없는 라이다 점을 묶어 사람의 위치와 속도를 추적한다
+      const e = this.ego, pts = e.odd.filter(([x, y]) => ![...this.carts.values()].some(c => distBox(x, y, c.b) < .4)), old = e.seen; if (pts.length < 2) { e.seen = old && old.miss < 4 ? { ...old, x: old.x + old.vx * dt, y: old.y + old.vy * dt, miss: old.miss + 1 } : null; return; }
+      let a = pts[0], bd = Infinity; for (const q of pts) { const d = (q[0] - e.est.x) ** 2 + (q[1] - e.est.y) ** 2; if (d < bd) { bd = d; a = q; } } const g = pts.filter(q => Math.hypot(q[0] - a[0], q[1] - a[1]) < .8), x = g.reduce((s, q) => s + q[0], 0) / g.length, y = g.reduce((s, q) => s + q[1], 0) / g.length;
+      if (!old || Math.hypot(x - old.x, y - old.y) > 1) { e.seen = { x, y, vx: 0, vy: 0, miss: 0 }; return; } const px = old.x + old.vx * dt, py = old.y + old.vy * dt, k = .12 / dt; e.seen = { x: px + .6 * (x - px), y: py + .6 * (y - py), vx: old.vx + k * (x - px), vy: old.vy + k * (y - py), miss: 0 };
     }
     pedBox() { return this.ped && { x: this.ped.x, y: this.ped.y, th: 0, hl: .25, hw: .25 }; }
     sense() { // 라이다: 실제 장애물에 광선을 쏘고, 지도에 없는 점을 골라낸다
@@ -372,6 +377,9 @@
       e.P = Q; e.locErr = Math.hypot(s.x - e.x, s.y - e.y);
     }
     control(dt) {
+      if (this.driver) { // 신경망이 핸들과 페달을 모두 맡는다
+        const e = this.ego; if (this.driver.drive(e, dt, e.seen)) { e.stage = 'done'; e.done = this.t; } else if (Math.abs(e.lat) > 1.1 || Math.abs(e.he) > 1 || e.past > .9) this.fail('off', '신경망이 경로를 벗어났습니다'); else if (Math.abs(e.v) > .03 || e.seen) e.idle = 0; else if ((e.idle = (e.idle || 0) + dt) > 9) this.fail('off', '신경망이 멈춰 선 채 움직이지 않습니다'); return;
+      }
       const e = this.ego, P = e.plan.path, s = e.est;
       let best = e.i, bd = Infinity;
       for (let i = e.i; i < Math.min(P.length, e.i + 14); i++) { const d = Math.hypot(P[i].x - s.x, P[i].y - s.y); if (d < bd) { bd = d; best = i; } if (P[i].end) break; }
@@ -395,8 +403,9 @@
     remain() { const e = this.ego, P = e.plan.path; let i = e.i; while (!P[i].end && i - e.i < 80) i++; return Math.hypot(P[i].x - e.est.x, P[i].y - e.est.y); }
     guard() { // 안전 감시: 계획과 독립적으로, 지도에 없는 점이 앞으로 지나갈 자리에 있으면 정지
       const e = this.ego, P = e.plan.path, was = e.brake; e.brake = false; if (!this.p.safety) return;
-      const look = Math.ceil((e.v * e.v / 6 + 1.6) / DS);
-      out: for (let i = e.i; i < Math.min(P.length, e.i + look); i += 3) { const b = box(P[i], .35); for (const [x, y] of e.odd) if (distBox(x, y, b) <= 0) { e.brake = true; break out; } if (P[i].end) break; }
+      const look = Math.ceil((e.v * e.v / 6 + 1.6 + (e.seen ? Math.abs(e.v) * 1.2 : 0)) / DS);
+      out: for (let i = e.i; i < Math.min(P.length, e.i + look); i += 3) { const b = box(P[i], .35), m = e.seen; for (const [x, y] of e.odd) if (distBox(x, y, b) <= 0) { e.brake = true; break out; } if (m) for (const t of [.6, 1.2, 1.8]) if (distBox(m.x + m.vx * t, m.y + m.vy * t, b) <= 0) { e.brake = true; break out; } // 걸어오는 사람은 1.8초 뒤 자리까지 본다
+        if (P[i].end) break; }
       if (e.brake && !was) { this.stats.stops++; this.say('안전', '예상 밖 물체 감지, 비상 정지'); }
       if (!e.brake && was) this.say('안전', '진로가 비어 주행 재개');
       e.hold = e.brake ? e.hold + .1 : 0;
@@ -405,21 +414,27 @@
     step(dt) {
       this.t += dt;
       const m = this.ped;
-      if (m) { const nx = m.x + m.nx * 1.2 * dt, ny = m.y + m.ny * 1.2 * dt; if (!this.ego || distBox(nx, ny, box(this.ego)) > .6 || Math.abs(this.ego.v) > .3) { m.x = nx; m.y = ny; m.left -= 1.2 * dt; } if (m.left <= 0) this.ped = null; }
+      if (m) { const nx = m.x + m.nx * m.sp * dt, ny = m.y + m.ny * m.sp * dt; if (!this.ego || distBox(nx, ny, box(this.ego)) > .6 || Math.abs(this.ego.v) > .3) { m.x = nx; m.y = ny; m.left -= m.sp * dt; m.stuck = 0; } else if ((m.stuck = (m.stuck || 0) + dt) > 1.5) { m.stuck = 0; m.nx = -m.nx; m.ny = -m.ny; m.left = m.w2 - m.left; } if (m.left <= 0) this.ped = null; }
       const e = this.ego;
       if (!e) { if (this.p.auto && (this.wait -= dt) <= 0) { this.wait = 1; if (!this.spawn()) { this.wait = Infinity; this.full = true; this.say('판단', this.cars.size + this.carts.size >= this.L.stalls.length ? '만차입니다' : '빈칸은 있지만 들어갈 수 있는 경로가 없습니다'); } } return; }
-      if (e.stage === 'done' || e.stage === 'stuck' || e.stage === 'hit') { if (this.t - e.done > (e.stage === 'done' ? .6 : 2.5)) this.settle(); return; }
+      if (e.stage === 'done' || e.stage === 'stuck' || e.stage === 'hit') { if (e.stage === 'hit' && Math.abs(e.v) > 0) { // 부딪친 뒤 미끄러지며 선다
+          const was = { x: e.x, y: e.y, th: e.th }; e.v -= Math.sign(e.v) * Math.min(Math.abs(e.v), 5 * dt); const w = e.v * Math.tan(e.steer) / CAR.wb; e.x += e.v * dt * Math.cos(e.th); e.y += e.v * dt * Math.sin(e.th); e.th = wrap(e.th + w * dt); const b = box(e); if (!inside(this.L, b) || this.actual().some(o => overlap(b, o))) { Object.assign(e, was); e.v = 0; } e.est = { x: e.x, y: e.y, th: e.th };
+        }
+        if (this.t - e.done > (e.stage === 'done' ? .6 : e.kind === 'person' ? 6 : this.driver ? 1.6 : 2.5)) this.settle(); return; }
       e.tick++; this.locate(dt);
-      if (e.tick % 2 === 1) { this.sense(); if (e.stage === 'stuck') return; this.guard(); }
-      this.control(dt); if (e.stage === 'done') return;
+      if (e.tick % 2 === 1) { this.sense(); if (e.stage === 'stuck') return; this.watch(2 * dt); if (!this.driver) this.guard(); }
+      if (this.p.crowd && this.driver && !this.ped && !this.fallen && e.mode !== 'leave') { if (e.next == null) e.next = this.r() < .75 ? Math.floor(30 + this.r() * Math.max(1, e.plan.path.length - 190)) : Infinity; if (e.i >= e.next && this.sendPed()) e.next = Infinity; }
+      this.control(dt); if (e.stage === 'done' || e.stage === 'hit') return;
       const w = e.v * Math.tan(e.steer) / CAR.wb, th = e.th + w * dt / 2; e.x += e.v * dt * Math.cos(th); e.y += e.v * dt * Math.sin(th); e.th = wrap(e.th + w * dt);
       if (e.tick % 4 === 0) e.trail.push([e.x, e.y]);
-      const b = box(e), obs = this.actual(), pb = this.pedBox(); if (pb) obs.push(pb);
-      if (obs.some(o => overlap(b, o)) || !inside(this.L, b)) { e.stage = 'hit'; e.v = 0; e.done = this.t; this.stats.hit++; this.say('안전', '접촉 발생, 차량 정지'); }
+      const b = box(e), pb = this.pedBox();
+      if (pb && overlap(b, pb)) { const m = this.ped; this.fallen = { n: ++this.falls, t: this.t, x: m.x, y: m.y, nx: m.nx, ny: m.ny, vx: e.v * Math.cos(e.th), vy: e.v * Math.sin(e.th), sp: m.sp }; this.ped = null; this.stats.people++; this.fail('person', `보행자를 쳤습니다. 부딪친 속도 ${(Math.abs(e.v) * 3.6).toFixed(1)} km/h`); return; }
+      if (this.actual().some(o => overlap(b, o)) || !inside(this.L, b)) { e.v = 0; this.fail('crash', '접촉 발생, 차량 정지'); }
     }
+    fail(kind, text) { const e = this.ego; e.stage = 'hit'; e.kind = kind; e.done = this.t; this.stats[kind === 'off' ? 'off' : 'hit']++; this.say('안전', text); if (this.onFail) this.onFail(kind, e, e.sent && this.t - e.t0 < 1e4 ? e.sent : null); }
     settle() {
-      const e = this.ego, S = this.stats; this.ego = null; this.wait = .6; this.full = false;
-      if (e.stage !== 'done') { this.say('안전', '문제 차량을 견인했습니다'); return; }
+      const e = this.ego, S = this.stats; this.ego = null; this.fallen = null; this.wait = .6; this.full = false;
+      if (e.stage !== 'done') { this.say('안전', '문제 차량을 견인했습니다'); if (e.mode === 'in') this.ped = null; return; }
       if (e.mode === 'in') {
         const g = stallPose(e.stall, this.p.rearIn), t = this.t - e.t0; const err = Math.abs(e.x - g.x);
         this.cars.set(e.stall.id, { pose: { x: e.x, y: e.y, th: e.th }, hue: 6 });
@@ -428,6 +443,6 @@
       } else if (e.mode === 'out') { S.left++; this.say('제어', '출차 완료'); }
     }
   }
-  const api = { CAR, STALL_LEN, RANGE, makeLayout, stallPose, box, corners, overlap, planIn, planOut, feasible, candidates, dubinsPath, move, Sim, wrap };
+  const api = { DS, KMAX, inside, distBox, rng, gauss, clamp, parkedBox, CAR, STALL_LEN, RANGE, makeLayout, stallPose, box, corners, overlap, planIn, planOut, feasible, candidates, dubinsPath, move, Sim, wrap, src: boot.toString() };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);
