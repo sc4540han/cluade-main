@@ -39,6 +39,9 @@ button:hover:not(:disabled){background:#33393c}button:disabled{opacity:.38;curso
 aside{position:absolute;z-index:4;right:0;top:0;bottom:0;width:min(372px,100%);background:var(--card);box-shadow:-24px 0 60px #0009;overflow:auto;padding:12px 24px 28px;transform:translateX(110%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility .3s;scrollbar-width:thin}aside.open{transform:none;visibility:visible}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.top h3{font-size:20px;font-weight:700;letter-spacing:-.02em}#close{width:44px;padding:0;margin-right:-10px;background:none}.grp+.grp{margin-top:26px}
 .solid{width:100%;background:var(--hot);color:#1c0a02;font-weight:700;margin-top:8px;min-height:48px}.solid:hover:not(:disabled){background:#ff9763}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#lot{width:auto;margin:0 0 0 4px;min-height:44px;font-size:15px;font-weight:500;max-width:46vw}
+.lots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.lots button{display:block;height:auto;min-height:0;padding:10px;text-align:left;line-height:1.35;border-radius:12px}.lots svg{display:block;width:100%;height:74px;margin-bottom:8px;--ink:#aeb5b6}.lots b{display:block;font-size:15px;font-weight:600}.lots span{font-size:13px;color:var(--mute)}.lots [aria-pressed=true]{background:var(--ink);color:#121415}.lots [aria-pressed=true] span{color:#4b5356}.lots [aria-pressed=true] svg{--ink:#30363a}
+.sel{margin-top:12px}.sel label{font-size:14px;color:var(--mute)}.sel select{color:var(--ink);margin-top:4px}
 #fit{font-size:15px;line-height:1.5;margin:14px 0 6px;min-height:45px;color:#d5d9d9}#fit.no{color:#ffb199}
 label.r{display:grid;grid-template-columns:1fr auto;font-size:15px;margin-top:10px;line-height:1.4;color:var(--mute)}label.r output{font-weight:600;color:var(--ink)}
 input[type=range]{--p:50%;grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;cursor:pointer;background:linear-gradient(90deg,var(--ink) var(--p),#444b4e var(--p)) 0 50%/100% 4px no-repeat}
@@ -58,13 +61,13 @@ section{padding:clamp(48px,7vw,104px) clamp(16px,5vw,80px)}
 #log{list-style:none;font-size:15px;max-height:520px;overflow:auto;margin-top:28px;scrollbar-width:thin}#log li{display:grid;grid-template-columns:3.6em 1fr;gap:8px;padding:10px 0;border-top:1px solid var(--line)}#log span{color:var(--mute)}
 .note{font-size:14px;color:var(--mute);max-width:80ch;margin-top:48px}.note a{color:inherit}.note+.note{margin-top:14px}
 @media(max-width:760px){.app{height:auto;min-height:0;padding:0 10px}.bar{height:auto;flex-wrap:wrap;gap:4px 12px;padding:10px 4px}.bar h1{order:0}#design{order:1;margin-left:auto}.cap{order:2;margin:0;width:100%}
-#stage{height:calc(78svh);min-height:520px}.panes{grid-template:minmax(0,1fr) 92px/repeat(3,minmax(0,1fr));gap:8px}.pane{grid-column:auto;grid-row:2}.pane.main{grid-area:1/1/2/4}#hud{inset:0 0 100px;padding:16px 14px 12px}.pane button{font-size:13px;padding:0 9px 8px}.low{grid-template-columns:1fr auto;gap:8px}.dock{grid-column:1/-1;grid-row:2;justify-content:space-between}.kmh b{font-size:44px}
+#lot{order:3;width:100%;max-width:none;margin:0}#stage{height:calc(78svh);min-height:520px}.panes{grid-template:minmax(0,1fr) 92px/repeat(3,minmax(0,1fr));gap:8px}.pane{grid-column:auto;grid-row:2}.pane.main{grid-area:1/1/2/4}#hud{inset:0 0 100px;padding:16px 14px 12px}.pane button{font-size:13px;padding:0 9px 8px}.low{grid-template-columns:1fr auto;gap:8px}.dock{grid-column:1/-1;grid-row:2;justify-content:space-between}.kmh b{font-size:44px}
 #stages{grid-template-columns:1fr 1fr;gap:16px 0}#stages div,#stages div:first-child{border:0;padding:0 6px}#stages div:last-child{grid-column:1/-1}aside{position:fixed}.two,.learn{grid-template-columns:minmax(0,1fr)}.plans{gap:16px}.plans figcaption{display:block;font-size:14px}.plans figcaption b{display:block;margin-top:12px}.book>div{grid-template-columns:5.4em 1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1" /> <rect x="5" y="3" width="5" height="18" rx="1" /></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" /></symbol><symbol id="i-person-standing" viewBox="0 0 24 24"><path d="M12 8v6" /> <path d="m16 21-.59-1.27A32.6 32.6 0 0 0 12 14a32.6 32.6 0 0 0-3.41 5.73L8 21" /> <path d="M5 6s3.5 2 7 2 7-2 7-2" /> <circle cx="12" cy="4" r="1" fill="currentColor" /></symbol><symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5" /> <path d="M21 12H9" /> <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></symbol><symbol id="i-radar" viewBox="0 0 24 24"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34" /> <path d="M4 6h.01" /> <path d="M2.29 9.62a10 10 0 1 0 19.02-1.27" /> <path d="M16.24 7.76a6 6 0 1 0-8.01 8.91" /> <path d="M12 18h.01" /> <path d="M17.99 11.66a6 6 0 0 1-2.22 5.01" /> <circle cx="12" cy="12" r="2" /> <path d="m13.41 10.59 5.66-5.66" /></symbol><symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol></svg>
 <div class="app">
-  <div class="bar"><h1>자율주차 시뮬레이터</h1><p class="cap"><b id="num"></b><i>대 수용</i><span id="numt"></span></p><button id="design" aria-expanded="false" aria-controls="panel"><svg class="i" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg>주차장 설계</button></div>
+  <div class="bar"><h1>자율주차 시뮬레이터</h1><select id="lot" aria-label="주차장 고르기"></select><p class="cap"><b id="num"></b><i>대 수용</i><span id="numt"></span></p><button id="design" aria-expanded="false" aria-controls="panel"><svg class="i" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg>주차장 설계</button></div>
   <div id="stage"><div class="panes" id="panes"><div class="pane main" data-v="drive"><button aria-label="뒤따라가기 화면을 크게 보기">뒤따라가기</button></div><div class="pane" data-v="iso"><button aria-label="전체 보기 화면을 크게 보기">전체 보기</button></div><div class="pane" data-v="top"><button aria-label="평면도 화면을 크게 보기">평면도</button></div><div class="pane" data-v="back"><button aria-label="반대편 화면을 크게 보기">반대편</button></div></div>
     <div id="hud"><div id="badge" role="status"></div>
       <div id="ai" aria-label="신경망 학습"><div class="g"><b id="gen">0세대</b><span id="runs"></span><button id="more" aria-expanded="false">학습 보기</button></div><p id="aist"></p><svg id="curve" role="img" aria-label="세대별 시험 결과"></svg><div class="key"><span><i style="background:var(--c1)"></i>주차 성공</span><span><i style="background:var(--c2)"></i>사람 사고</span></div><div class="btn"><button id="tfast" aria-pressed="false">빠르게 학습</button><button id="tpause">학습 멈춤</button><button id="tzero">0세대부터</button><button id="tpro">학습본 쓰기</button></div></div>
@@ -75,11 +78,12 @@ section{padding:clamp(48px,7vw,104px) clamp(16px,5vw,80px)}
   <div id="stages"></div>
   <aside id="panel" aria-label="주차장 설계">
     <div class="top"><h3>주차장 설계</h3><button id="close" aria-label="닫기"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-    <div class="grp"><div class="pair"><button id="preH">사람 기준</button><button id="preA">AI 고밀도</button></div><button id="opt" class="solid">최적 배치 찾기</button><p id="fit" role="status"></p><div id="sliders"></div></div>
+    <div class="grp"><h3>주차장 종류</h3><div class="lots" id="lots"></div><div class="pair sel"><label>장소<select id="place"><option value="under">지하</option><option value="mart">마트 앞 (낮)</option><option value="roof">옥상 (해 질 녘)</option><option value="street">골목 (밤)</option></select></label><label>칸 각도<select id="angle"><option value="90">직각</option><option value="60">빗각 60°</option><option value="45">빗각 45°</option><option value="0">평행</option></select></label></div></div>
+    <div class="grp"><h3>붐비는 정도</h3><div id="busy"></div><label class="c">갑자기 길을 건너는 사람<input type="checkbox" id="crowd"></label></div>
+    <div class="grp"><h3>칸과 대지</h3><div class="pair"><button id="preH">사람 기준</button><button id="preA">AI 고밀도</button></div><button id="opt" class="solid">최적 배치 찾기</button><p id="fit" role="status"></p><div id="sliders"></div></div>
     <div class="grp"><h3>주차 칸을 누르면</h3><div class="tap" id="tap"><button data-k="go" aria-pressed="true">목적지</button><button data-k="car" aria-pressed="false">차 넣기/빼기</button><button data-k="cart" aria-pressed="false">상자 놓기</button></div></div>
     <div class="grp"><h3>누가 운전하나요</h3>
-      <select id="who" aria-label="운전자"><option value="ai">신경망 (스스로 배우는 차)</option><option value="rule">규칙 제어기 (사람이 짠 코드)</option></select>
-      <label class="c">보행자 자주 나타나기<input type="checkbox" id="crowd"></label></div>
+      <select id="who" aria-label="운전자"><option value="ai">신경망 (스스로 배우는 차)</option><option value="rule">규칙 제어기 (사람이 짠 코드)</option></select></div>
     <div class="grp"><h3>주차 방식</h3>
       <select id="mode" aria-label="주차 방향"><option value="1">후진주차 (앞이 통로 쪽)</option><option value="0">전면주차 (앞이 벽 쪽)</option></select>
       <select id="strategy" aria-label="칸 선택 전략"><option value="near">가까운 칸부터</option><option value="deep">먼 칸부터 (입구 정체 방지)</option></select>
@@ -87,29 +91,31 @@ section{padding:clamp(48px,7vw,104px) clamp(16px,5vw,80px)}
     <div class="grp"><h3>기능을 꺼서 비교</h3><label class="c">마커로 위치 보정<input type="checkbox" id="localize"></label><label class="c">비상 정지 감시 (규칙 제어기)<input type="checkbox" id="safety"></label></div>
   </aside>
 </div>
-<section><div class="learn"><div><h2>사고를 내면서 운전을 배웁니다</h2><p>처음 신경망은 핸들과 페달이 무엇인지도 모릅니다. 정답 주행을 보여 주지 않고, 가상 주행의 점수만 알려 줍니다. 잘 간 거리와 주차 성공에는 점수를 주고, 사람을 치면 가장 크게 깎습니다.</p><ul><li><b>한 세대</b>에 조금씩 다른 신경망 48개가 같은 문제 12개를 풀고, 점수가 높은 쪽으로 가중치를 옮깁니다(진화 전략).</li><li><b>화면에서 난 사고</b>는 그 자리의 차, 기둥, 사람까지 그대로 훈련 문제에 들어갑니다. 다섯 문제 중 하나는 이 사고를 다시 풉니다.</li><li><b>시험</b>은 훈련에 쓰지 않은 주행 48번입니다. 절반에는 보행자가 나타납니다.</li><li><b>경로</b>는 내비게이션처럼 탐색 알고리즘이 정하고, 핸들과 페달, 사람 앞에서 멈추는 판단은 신경망이 합니다.</li></ul></div>
+<section><div class="learn"><div><h2>사고를 내면서 운전을 배웁니다</h2><p>처음 신경망은 핸들과 페달이 무엇인지도 모릅니다. 정답 주행을 보여 주지 않고, 가상 주행의 점수만 알려 줍니다. 잘 간 거리와 주차 성공에는 점수를 주고, 사람을 치면 가장 크게 깎습니다.</p><ul><li><b>한 세대</b>에 조금씩 다른 신경망 48개가 같은 문제 12개를 풀고, 점수가 높은 쪽으로 가중치를 옮깁니다(진화 전략).</li><li><b>화면에서 난 사고</b>는 그 자리의 차, 기둥, 사람까지 그대로 훈련 문제에 들어갑니다. 다섯 문제 중 하나는 이 사고를 다시 풉니다.</li><li><b>시험</b>은 훈련에 쓰지 않은 주행 48번입니다. 절반에는 보행자가 나타납니다.</li><li><b>경로</b>는 내비게이션처럼 탐색 알고리즘이 정하고, 핸들과 페달, 사람과 앞차 앞에서 멈추는 판단은 신경망이 합니다. 좁은 통로에서 누가 먼저 지나갈지는 차끼리 자리를 예약해 정합니다.</li><li><b>다른 차</b>는 배우지 않습니다. 정해진 규칙대로 드나들며, 사람이나 앞차가 있으면 멈춥니다.</li></ul></div>
 <div><svg id="net" viewBox="0 0 720 560" role="img" aria-label="신경망의 입력, 은닉층, 출력이 지금 어떻게 켜져 있는지 보여 주는 그림"></svg><table class="tbl"><thead><tr><th>시험</th><th>주차 성공</th><th>사람 사고</th><th>접촉·이탈</th></tr></thead><tbody id="hist"></tbody></table></div></div></section>
 <section class="paper"><h2 id="cmpT"></h2><div class="plans" id="plans"></div></section>
 <section><div class="two"><div><h2>책의 구성이 차 안에서 하는 일</h2><dl class="book" id="map"></dl></div><div><h2>차량의 판단 기록</h2><ol id="log"></ol></div></div>
-<p class="note">『자율주행차량 기술 입문』(행키 샤프리)의 공개된 장 제목과 소개를 바탕으로 구성했습니다. 본문을 인용한 것은 아니며, 세부 알고리즘은 자율주차에 널리 쓰이는 방법으로 구현했습니다. ‘사람 기준’은 일반형 칸 2.5 m × 5.0 m, 직각주차 통로 6.0 m입니다. AI 고밀도 배치는 연구용 가정이며 현행 주차장 설치 기준을 충족하지 않습니다. 최적 배치 찾기는 칸 폭 2.1 m 이상만 검사합니다. 기둥 구조, 경사로, 보행 통로, 소방 기준은 계산에 넣지 않았습니다.</p>
-<p class="note">3D 자산: <a href="https://github.com/bmwcarit/digital-car-3d">digital-car-3d (G05)</a> © BMW Car IT, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko">CC BY 4.0</a> (엠블럼을 빼고 축소·경량화). <a href="https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> © Comrade1280, CC BY 4.0 (크기와 도장색 변경). 이 시뮬레이터는 BMW와 관련이 없습니다. 보행자는 <a href="https://github.com/makehumancommunity/makehuman">MakeHuman</a> 기본 몸(CC0)으로 만들었습니다. 덮개 씌운 차, 종이 상자, 소화기, CCTV, 콘크리트 재질, 주차장 조명 이미지는 <a href="https://polyhaven.com">Poly Haven</a> (CC0).</p></section>
-<script src="js/core.js"></script><script src="js/brain.js"></script>
+<p class="note">『자율주행차량 기술 입문』(행키 샤프리)의 공개된 장 제목과 소개를 바탕으로 구성했습니다. 본문을 인용한 것은 아니며, 세부 알고리즘은 자율주차에 널리 쓰이는 방법으로 구현했습니다. ‘사람 기준’은 일반형 칸 2.5 m × 5.0 m, 직각주차 통로 6.0 m입니다. 빗각이나 평행주차를 골라도 이 직각주차 기준과 비교합니다. AI 고밀도 배치는 연구용 가정이며 현행 주차장 설치 기준을 충족하지 않습니다. 최적 배치 찾기는 칸 폭 2.1 m 이상만 검사합니다. 기둥 구조, 경사로, 보행 통로, 소방 기준은 계산에 넣지 않았습니다.</p>
+<p class="note">3D 자산: <a href="https://github.com/bmwcarit/digital-car-3d">digital-car-3d (G05)</a> © BMW Car IT, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko">CC BY 4.0</a> (엠블럼을 빼고 축소·경량화). <a href="https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> © Comrade1280, CC BY 4.0 (크기와 도장색 변경). 이 시뮬레이터는 BMW와 관련이 없습니다. 보행자는 <a href="https://github.com/makehumancommunity/makehuman">MakeHuman</a> 기본 몸(CC0)으로 만들었습니다. 나무는 <a href="https://github.com/dgreenheck/ez-tree">ez-tree</a> (MIT)로 생성했습니다. 덮개 씌운 차, 종이 상자, 소화기, CCTV, 콘크리트 재질, 주차장 조명 이미지는 <a href="https://polyhaven.com">Poly Haven</a> (CC0).</p></section>
+<script src="js/core.js"></script><script src="js/traffic.js"></script><script src="js/brain.js"></script>
 <script>
 {
-const C=Core,$=i=>document.getElementById(i),HUMAN={stallW:2.5,aisle:6},AI={stallW:2.1,aisle:4.6};
-const DEF={W:48,H:39,...AI,fill:.7,rearIn:true,noise:1,localize:true,safety:true,strategy:'near',auto:true,who:'ai',crowd:true};
-let P={...DEF};try{const s=JSON.parse(localStorage.getItem('avp-params')||'{}');for(const k in DEF)if(typeof s[k]===typeof DEF[k])P[k]=s[k]}catch(e){}
-const SL=[['stallW','칸 폭',2,2.7,.05,v=>v.toFixed(2)+' m'],['aisle','통로 폭',3.6,7,.1,v=>v.toFixed(1)+' m'],['W','대지 가로',34,64,1,v=>v+' m'],['H','대지 세로',16,50,1,v=>v+' m'],['fill','처음 채움',0,1,.05,v=>Math.round(v*100)+'%'],['noise','센서 잡음',0,3,.25,v=>v+'배']];
-$('sliders').innerHTML=SL.map(([k,n,a,b,s])=>`<label class="r" for="s-${k}">${n}<output id="o-${k}"></output><input type="range" id="s-${k}" min="${a}" max="${b}" step="${s}"></label>`).join('');
+const C=Core,$=i=>document.getElementById(i),HUMAN=()=>({angle:90,rearIn:true,stallW:2.5,aisle:6}),AIB={90:[2.1,4.6],60:[2.2,4.4],45:[2.1,3.8],0:[2.1,4.2]},AI=()=>({stallW:AIB[P.angle][0],aisle:AIB[P.angle][1]});
+// 종류마다 장소, 칸 각도, 크기, 붐비는 정도가 다르다
+const LOTS=[['apt','아파트 지하',{place:'under',angle:90,W:48,H:39,stallW:2.1,aisle:4.6,rearIn:true,people:12,traffic:3}],['mart','마트 앞 옥외',{place:'mart',angle:60,W:72,H:52,stallW:2.4,aisle:4.6,rearIn:false,people:24,traffic:5}],['roof','백화점 옥상',{place:'roof',angle:90,W:46,H:36,stallW:2.3,aisle:5.2,rearIn:true,people:12,traffic:3}],['alley','골목 공영',{place:'street',angle:0,W:42,H:20,stallW:2.2,aisle:4.4,rearIn:true,people:8,traffic:2}],['mall','쇼핑몰 지하',{place:'under',angle:90,W:78,H:54,stallW:2.2,aisle:5,rearIn:true,people:30,traffic:6}],['small','상가 지하',{place:'under',angle:45,W:36,H:27,stallW:2.3,aisle:4,rearIn:true,people:7,traffic:2}]];
+const DEF={...LOTS[0][2],fill:.65,noise:1,localize:true,safety:true,strategy:'near',auto:true,who:'ai',crowd:true};
+let P={...DEF};try{const s=JSON.parse(localStorage.getItem('avp-params-2')||'{}');for(const k in DEF)if(typeof s[k]===typeof DEF[k])P[k]=s[k]}catch(e){}
+const SL=[['stallW','칸 폭',2,2.7,.05,v=>v.toFixed(2)+' m'],['aisle','통로 폭',3.6,7,.1,v=>v.toFixed(1)+' m'],['W','대지 가로',28,84,1,v=>v+' m'],['H','대지 세로',14,60,1,v=>v+' m'],['fill','처음 채움',0,1,.05,v=>Math.round(v*100)+'%'],['noise','센서 잡음',0,3,.25,v=>v+'배']];
+const BU=[['people','걸어 다니는 사람',0,40,1,v=>v+'명'],['traffic','움직이는 다른 차',0,8,1,v=>v+'대']];const rows=l=>l.map(([k,n,a,b,s])=>`<label class="r" for="s-${k}">${n}<output id="o-${k}"></output><input type="range" id="s-${k}" min="${a}" max="${b}" step="${s}"></label>`).join('');$('sliders').innerHTML=rows(SL);$('busy').innerHTML=rows(BU);
 $('map').innerHTML=[['하드웨어','2장','지붕의 라이다가 광선 180개를 쏘고, 바퀴 주행계와 마커 카메라가 움직임을 잽니다. 모든 값에 잡음이 섞입니다.'],['인지','3장','라이다 점 중 지도에 없는 것을 골라 상자와 보행자를 찾습니다. 내 위치는 확장 칼만 필터로 추정합니다.'],['아키텍처','4장','인지, 위치추정, 판단, 제어를 나누어 정해진 순서로 실행합니다. 제어기는 실제 위치가 아닌 추정 위치만 봅니다.'],['통합','5장','Hybrid A*가 좁은 칸에서 바깥으로 경로를 탐색하고, Dubins 곡선으로 통로와 잇습니다. 그 선을 따라가는 운전은 신경망이나 규칙 제어기가 맡습니다.'],['안전','6장','비상 정지는 경로 계획과 따로 동작합니다. 앞으로 지나갈 자리에 예상 밖 물체가 있으면 바로 멈춥니다.'],['응용','7장','운전자가 내린 뒤 차가 혼자 주차하는 자동 발레파킹에 적용해 공간 효율을 비교합니다.']].map(([a,b,c])=>`<div><dt>${a}<small>${b}</small></dt><dd>${c}</dd></div>`).join('');
 
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 // 신경망: 학습은 웹 워커에서, 화면의 차는 새로 출발할 때마다 가장 최근 세대를 태운다
-const KEY='avp-brain-1',LK=()=>JSON.stringify([P.W,P.H,P.stallW,P.aisle,P.rearIn]),driver=new Brain.Driver();
+const KEY='avp-brain-2',LK=()=>JSON.stringify([P.W,P.H,P.stallW,P.aisle,P.rearIn,P.angle,P.place]),driver=new Brain.Driver();
 const ai={gen:0,runs:0,person:0,hist:[],w:null,on:true,fast:false,done:false,hard:false,best:null,at:0,car:0,pro:false,worker:null};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.w&&s.w.length===Brain.N){Object.assign(ai,{gen:s.gen,runs:s.runs,person:s.person,hist:s.hist||[],w:Float64Array.from(s.w),pro:!!s.pro});driver.w=ai.w;ai.car=ai.gen}}catch(e){}
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({gen:ai.gen,runs:ai.runs,person:ai.person,hist:ai.hist,pro:ai.pro,w:[...ai.w||driver.w].map(x=>+x.toFixed(4))}))}catch(e){}};
-const geo=()=>({W:P.W,H:P.H,stallW:P.stallW,aisle:P.aisle,rearIn:P.rearIn});
+const geo=()=>({W:P.W,H:P.H,stallW:P.stallW,aisle:P.aisle,rearIn:P.rearIn,angle:P.angle,place:P.place});
 const heard=m=>{
   if(m.type==='state'){ai.done=m.done;ai.hard=m.hard}
   ai.gen=m.gen;ai.runs=m.total.runs;ai.person=m.total.person;if(m.w)ai.w=m.w;
@@ -144,26 +150,26 @@ function drawNet(){
 }
 function lesson(kind,e,m){ // 화면에서 난 사고를 훈련 문제로 만든다
   if(!ai.worker)return;const obs=sim.known().map(o=>({x:o.x,y:o.y,th:o.th,hl:o.hl,hw:o.hw})),L=sim.L;
-  tell({type:'hard',h:{i:e.i,R:{L:{W:L.W,H:L.H,lane:L.lane,aisle:L.aisle},obs,P:e.plan.path.map(q=>({x:q.x,y:q.y,th:q.th,k:q.k,dir:q.dir,tag:q.tag,end:q.end}))},ped:kind==='person'&&m?{x:m.x,y:m.y,nx:m.nx,ny:m.ny,left:m.w2,w2:m.w2,sp:m.sp,at:m.at,stop:-1,hold:0}:null}});
+  tell({type:'hard',h:{i:e.i,R:{L:{W:L.W,H:L.H,lane:L.lane,aisle:L.aisle},obs,P:e.plan.path.map(q=>({x:q.x,y:q.y,th:q.th,k:q.k,dir:q.dir,tag:q.tag,end:q.end}))},ped:kind==='person'&&m?{x:m.x,y:m.y,nx:m.nx,ny:m.ny,w2:m.w2,sp:m.sp,at:m.at}:null}});
   sim.say('학습',kind==='person'?'사람 사고를 훈련 문제에 추가했습니다':'이 실패를 훈련 문제에 추가했습니다');
 }
 let geoWas='';
 function seat(){const on=P.who==='ai';sim.driver=on?driver:null;sim.p.crowd=P.crowd;sim.onFail=on?lesson:null}
 let sim,view=null,play=!still,speed=2,tap='go',busy=false,timer,outWait=false,logKey='',last=0,ui=0,acc=0;
-const save=()=>{try{localStorage.setItem('avp-params',JSON.stringify(P))}catch(e){}};
+const save=()=>{try{localStorage.setItem('avp-params-2',JSON.stringify(P))}catch(e){}};
 const fillBar=r=>r.style.setProperty('--p',`${(r.value-r.min)/(r.max-r.min)*100}%`);
-function syncUI(){for(const [k,,,,,f] of SL){$('s-'+k).value=P[k];$('o-'+k).textContent=f(P[k]);fillBar($('s-'+k))}$('mode').value=P.rearIn?'1':'0';$('strategy').value=P.strategy;for(const k of ['auto','localize','safety','crowd'])$(k).checked=P[k];$('who').value=P.who;$('safety').disabled=P.who==='ai'}
-function plan(L,extra){
-  const c=L.stalls.map((s,i)=>{const w=1.62,h=4.1,x=s.x-w/2,y=s.y-h/2,d=s.side>0?1:0,hot=i>=L.stalls.length-extra;return `<g fill="${hot?'var(--hot)':'var(--ink)'}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".42"/><rect x="${x+.22}" y="${y+(d?.95:1.0)}" width="${w-.44}" height="2.1" rx=".25" fill="var(--bg)" opacity=".28"/></g>`}).join('');
-  const l=L.stalls.map(s=>`M${s.x-s.w/2} ${s.y-2.5}v5`+(s.col===L.n-1?`M${s.x+s.w/2} ${s.y-2.5}v5`:'')).join('');
+function syncUI(){for(const [k,,,,,f] of [...SL,...BU]){$('s-'+k).value=P[k];$('o-'+k).textContent=f(P[k]);fillBar($('s-'+k))}$('mode').value=P.rearIn?'1':'0';$('mode').disabled=!P.angle;$('place').value=P.place;$('angle').value=P.angle;{const q=LOTS.find(([,,o])=>['place','angle','W','H','stallW','aisle','rearIn'].every(k=>o[k]===P[k]));$('lot').value=q?q[0]:'';for(const b of $('lots').children)b.setAttribute('aria-pressed',!!q&&b.dataset.k===q[0])}$('strategy').value=P.strategy;for(const k of ['auto','localize','safety','crowd'])$(k).checked=P[k];$('who').value=P.who;$('safety').disabled=P.who==='ai'}
+function plan(L,extra,rear=P.rearIn){
+  const c=L.stalls.map((s,i)=>{const b=C.box(C.stallPose(s,rear)),hot=i>=L.stalls.length-extra;return `<g fill="${hot?'var(--hot)':'var(--ink)'}" transform="translate(${b.x.toFixed(2)} ${b.y.toFixed(2)}) rotate(${(b.th*57.2958).toFixed(1)})"><rect x="-2.05" y="-.81" width="4.1" height="1.62" rx=".42"/><rect x="-1.1" y="-.59" width="2.1" height="1.18" rx=".25" fill="var(--bg)" opacity=".28"/></g>`}).join('');
+  const l=L.stalls.map(s=>{const a=s.su/2,b=s.sv/2,f=u=>{const p=C.spot(s,u,-b),q=C.spot(s,u,b);return `M${p[0].toFixed(2)} ${p[1].toFixed(2)}L${q[0].toFixed(2)} ${q[1].toFixed(2)}`};return f(-a)+f(a)}).join('');
   return `<svg viewBox="-.3 -.3 ${L.W+.6} ${L.H+.6}" role="img" aria-label="${L.stalls.length}대 평면도"><path d="M${L.lane} ${L.H}H${L.W-L.lane}M0 ${L.H}V0H${L.W}V${L.H}" fill="none" stroke="var(--ink)" stroke-width=".28"/><path d="${l}" stroke="var(--ink)" stroke-width=".07" opacity=".5"/>${c}</svg>`;
 }
 function compare(){
-  const hl=C.makeLayout({...P,...HUMAN}),h=hl.stalls.length,n=sim.L.stalls.length,A=P.W*P.H,per=k=>k?`한 대에 ${(A/k).toFixed(1)} m²`:'배치할 수 없음',d=n-h;
+  const HU=HUMAN(),hl=C.makeLayout({...P,...HU}),h=hl.stalls.length,n=sim.L.stalls.length,A=P.W*P.H,per=k=>k?`한 대에 ${(A/k).toFixed(1)} m²`:'배치할 수 없음',d=n-h;
   $('num').textContent=n;$('numt').textContent=h?d?`사람 기준보다 ${Math.abs(d)}대 ${d>0?'더':'덜'}`:'사람 기준과 같음':'';
   $('cmpT').textContent=d>0?`같은 땅에 ${d}대가 더 들어갑니다`:d<0?`같은 땅에 ${-d}대가 덜 들어갑니다`:'사람 기준과 수용 대수가 같습니다';
-  const f=(L,t,k,x,p)=>`<figure>${plan(L,x)}<figcaption><span>${t}<br>칸 ${p.stallW.toFixed(2)} m, 통로 ${p.aisle.toFixed(1)} m<br>${per(k)}</span><b>${k}</b></figcaption></figure>`;
-  $('plans').innerHTML=f(hl,'사람 기준',h,0,HUMAN)+f(sim.L,'현재 설계',n,Math.max(0,d),P);
+  const f=(L,t,k,x,p)=>`<figure>${plan(L,x,p.rearIn)}<figcaption><span>${t}<br>칸 ${p.stallW.toFixed(2)} m, 통로 ${p.aisle.toFixed(1)} m<br>${per(k)}</span><b>${k}</b></figcaption></figure>`;
+  $('plans').innerHTML=f(hl,'사람 기준',h,0,HU)+f(sim.L,'현재 설계',n,Math.max(0,d),P);
 }
 function rebuild(){
   sim=new C.Sim({...P,seed:1+Math.floor(Math.random()*1e6)});outWait=false;save();compare();seat();if(geoWas&&geoWas!==LK()&&P.who==='ai'){tell({type:'layout',p:geo()})}geoWas=LK();
@@ -175,23 +181,23 @@ function rebuild(){
 }
 function text(){
   const e=sim.ego,S=sim.stats,L=sim.L,vac=L.stalls.length-sim.cars.size,st=e&&e.stage,b=$('badge');
-  const [m,s]=e?st==='hit'?e.kind==='person'?['보행자와 충돌',P.who==='ai'?'이 사고를 훈련 문제로 돌려보냅니다':'비상 정지 감시가 꺼져 있습니다']:e.kind==='off'?['주행 실패','길을 벗어났거나 멈춰 섰습니다']:['접촉 발생','차량을 세우고 견인합니다']:st==='stuck'?['안전 정지','갈 수 있는 경로가 없습니다']:st==='done'?[e.mode==='in'?'주차 완료':'출차 완료','']:e.brake?['비상 정지','예상 밖 물체가 앞에 있습니다']:P.who==='ai'&&e.seen&&Math.abs(e.v)<.15?['사람을 기다리는 중','신경망이 스스로 멈췄습니다']:[`${e.mode==='in'?sim.name(e.stall)+'으로':'출구로'} ${e.dir<0?'후진':'전진'}`,`${(Math.abs(e.v)*3.6).toFixed(1)} km/h`]:sim.full?vac>sim.carts.size?[`빈칸 ${vac}개`,'들어갈 수 있는 경로가 없습니다']:['만차','한 대를 출차해 보세요']:[P.auto?'다음 차량 준비 중':'대기 중',''];
+  const [m,s]=e?st==='hit'?e.kind==='person'?['보행자와 충돌',P.who==='ai'?'이 사고를 훈련 문제로 돌려보냅니다':'비상 정지 감시가 꺼져 있습니다']:e.kind==='off'?['주행 실패','길을 벗어났거나 멈춰 섰습니다']:['접촉 발생','차량을 세우고 견인합니다']:st==='stuck'?['안전 정지','갈 수 있는 경로가 없습니다']:st==='done'?[e.mode==='in'?'주차 완료':'출차 완료','']:e.brake?['멈춤',e.seen?e.seen.car?'다른 차가 앞에 있습니다':'사람이 앞에 있습니다':'예상 밖 물체가 앞에 있습니다']:Math.abs(e.v)<.15&&(e.gate-e.i)*.1<1?['차례를 기다리는 중','앞차나 사람이 지나가면 갑니다']:P.who==='ai'&&e.seen&&e.seen.near&&Math.abs(e.v)<.15?[e.seen.car?'앞차를 기다리는 중':'사람을 기다리는 중','신경망이 스스로 멈췄습니다']:[`${e.mode==='in'?sim.name(e.stall)+'으로':'출구로'} ${e.dir<0?'후진':'전진'}`,`${(Math.abs(e.v)*3.6).toFixed(1)} km/h`]:sim.full?vac>sim.carts.size?[`빈칸 ${vac}개`,'들어갈 수 있는 경로가 없습니다']:['만차','한 대를 출차해 보세요']:[P.auto?'다음 차량 준비 중':'대기 중',''];
   if(view){const go=e&&(st==='drive'||st==='park'),k=e?Math.min(1,st==='done'?1:e.i/Math.max(1,e.plan.path.length-1)):0,rest=go&&!e.brake?`남은 거리 ${Math.max(0,(e.plan.path.length-e.i)*.1).toFixed(1)} m`:s;b.innerHTML=`<b>${m}</b><span>${rest||'&nbsp;'}</span><div id="prog"><i style="width:${(k*100).toFixed(1)}%"></i></div>`;$('kmh').textContent=e?(Math.abs(e.v)*3.6).toFixed(1):'0.0';$('hud').classList.toggle('warn',!!e&&(e.brake||st==='hit'))}
-  const cells=[['인지',e?`점 ${e.hits.filter(h=>h[2]).length}개`:`빈칸 ${vac}개`,e&&e.odd.length?`미확인 ${e.odd.length}개`:'미확인 물체 없음'],['위치추정',e?`${((e.locErr||0)*100).toFixed(1)} cm`:'대기',e?P.localize?`오차, 마커 ${(e.used||[]).length}개`:'오차, 보정 꺼짐':'마커 준비'],['판단',e?`${e.plan.len.toFixed(0)} m`:'대기',e?`방향 전환 ${e.plan.cusps}번`:'칸 선택 전'],['제어',e?`조향 ${(e.steer*57.3).toFixed(0)}°`:S.parked?`평균 ${(S.time/S.parked).toFixed(0)}초`:'대기',e?`이탈 ${(Math.abs(e.lat||0)*100).toFixed(1)} cm`:`주차 ${S.parked}대`],P.who==='ai'?['안전',e&&e.seen&&st!=='hit'?Math.abs(e.v)<.15?'사람 앞 정지':'사람 인식':'신경망 판단',`사람 사고 ${S.people}회, 실패 ${S.hit-S.people+S.off}회`]:['안전',P.safety?e&&e.brake?'정지 중':'감시 중':'감시 꺼짐',`정지 ${S.stops}회, 접촉 ${S.hit}회`]];
+  const cells=[['인지',e?`점 ${e.hits.filter(h=>h[2]).length}개`:`빈칸 ${vac}개`,e&&e.things.length?`사람 ${e.things.filter(t=>!t.car).length}, 움직이는 차 ${e.things.filter(t=>t.car).length}`:'주변에 움직임 없음'],['위치추정',e?`${((e.locErr||0)*100).toFixed(1)} cm`:'대기',e?P.localize?`오차, 마커 ${(e.used||[]).length}개`:'오차, 보정 꺼짐':'마커 준비'],['판단',e?`${e.plan.len.toFixed(0)} m`:'대기',e?`방향 전환 ${e.plan.cusps}번`:'칸 선택 전'],['제어',e?`조향 ${(e.steer*57.3).toFixed(0)}°`:S.parked?`평균 ${(S.time/S.parked).toFixed(0)}초`:'대기',e?`이탈 ${(Math.abs(e.lat||0)*100).toFixed(1)} cm`:`주차 ${S.parked}대`],P.who==='ai'?['안전',e&&e.seen&&e.seen.near&&st!=='hit'?`${e.seen.car?'차':'사람'} ${Math.abs(e.v)<.15?'앞 정지':'인식'}`:'신경망 판단',`사람 사고 ${S.people}회, 실패 ${S.hit-S.people+S.off}회`]:['안전',P.safety?e&&e.brake?'정지 중':'감시 중':'감시 꺼짐',`정지 ${S.stops}회, 접촉 ${S.hit}회`]];
   $('stages').innerHTML=cells.map(([a,b,c],i)=>`<div class="${i===4&&e&&(e.brake||st==='hit')?'alert':''}">${a}<b>${b}</b>${c}</div>`).join('');
   $('ped').disabled=!e||!!sim.ped||st!=='drive';$('out').lastElementChild.textContent=outWait?'예약됨':'출차';$('out').disabled=outWait||!sim.cars.size;
   const k=sim.log.length+'|'+(sim.log[0]||{}).t+(sim.log[0]||{}).text;if(k!==logKey){logKey=k;$('log').innerHTML=sim.log.map(l=>`<li><span>${l.t.toFixed(0)}초</span>${l.text}</li>`).join('')||'<li><span>0초</span>곧 첫 차가 들어옵니다</li>'}
 }
-function leaveOne(){const ids=[...sim.cars.keys()].sort(()=>Math.random()-.5);for(const id of ids.slice(0,4))if(sim.depart(id)){sim.full=false;return}}
+function leaveOne(){const ids=[...sim.cars.keys()].sort(()=>Math.random()-.5);if(!ids.length)return true;for(const id of ids.slice(0,3))if(sim.depart(id)){sim.full=false;return true}return false}
 let seen=true;const io=new IntersectionObserver(a=>{seen=a[0].isIntersecting});io.observe($('stage'));
 function frame(t){
   const d=Math.min(.1,(t-last)/1000||0);last=t;
-  if(play&&!busy&&view){const f=sim.fallen,slow=f&&!still&&sim.t-f.t<1.2;acc=Math.min(acc+d*(slow?.4:f?Math.min(speed,1.5):speed),1);const lim=performance.now()+24;while(acc>=.05&&performance.now()<lim){acc-=.05;if(outWait&&!sim.ego){outWait=false;leaveOne()}if(!sim.ego&&P.who==='ai'&&ai.w&&driver.w!==ai.w){driver.w=ai.w;ai.car=ai.gen;aiText()}sim.step(.05)}}
+  if(play&&!busy&&view){const f=sim.fallen,slow=f&&!still&&sim.t-f.t<1.2;acc=Math.min(acc+d*(slow?.4:f?Math.min(speed,1.5):speed),1);const lim=performance.now()+24;while(acc>=.05&&performance.now()<lim){acc-=.05;if(outWait&&!sim.ego&&leaveOne())outWait=false;if(!sim.ego&&P.who==='ai'&&ai.w&&driver.w!==ai.w){driver.w=ai.w;ai.car=ai.gen;aiText()}sim.step(.05)}}
   if(netOn&&P.who==='ai'&&t-(ai.net||0)>90){ai.net=t;drawNet()}
   if(view&&seen)view.update(sim);if(t-ui>120){ui=t;text()}requestAnimationFrame(frame);
 }
 const debounced=()=>{clearTimeout(timer);timer=setTimeout(rebuild,180)};
-for(const [k,,,,,f] of SL)$('s-'+k).addEventListener('input',ev=>{P[k]=+ev.target.value;fillBar(ev.target);$('o-'+k).textContent=f(P[k]);if(k==='noise'){sim.p.noise=P.noise;save()}else debounced()});
+for(const [k,,,,,f] of [...SL,...BU])$('s-'+k).addEventListener('input',ev=>{P[k]=+ev.target.value;fillBar(ev.target);$('o-'+k).textContent=f(P[k]);if(k==='people'||k==='traffic'){sim.p[k]=P[k];const w=sim.world;while(w.peds.length>P.people&&k==='people')w.peds.pop();save()}else if(k==='noise'){sim.p.noise=P.noise;save()}else debounced()});
 $('mode').onchange=ev=>{P.rearIn=ev.target.value==='1';rebuild()};
 $('strategy').onchange=ev=>{P.strategy=sim.p.strategy=ev.target.value;save()};
 for(const k of ['auto','localize','safety','crowd'])$(k).onchange=ev=>{P[k]=sim.p[k]=ev.target.checked;if(k==='auto')sim.wake();save()};
@@ -202,9 +208,13 @@ $('tzero').onclick=()=>{Object.assign(ai,{gen:0,runs:0,person:0,hist:[],w:null,c
 $('tpro').onclick=()=>{const p=ASSETS.brain;if(!p)return;Object.assign(ai,{gen:p.gen,runs:p.runs,person:0,hist:[],w:Float64Array.from(p.w),car:p.gen,done:false,hard:false,pro:true});driver.w=ai.w;learner(ai.w,ai.gen);keep();curve();table();aiText();rebuild()};
 document.addEventListener('visibilitychange',()=>tell({type:'set',on:ai.on&&!document.hidden}));
 const preset=o=>{Object.assign(P,o);syncUI();rebuild()};
-$('preH').onclick=()=>preset(HUMAN);$('preA').onclick=()=>preset(AI);
+$('preH').onclick=()=>preset(HUMAN());$('preA').onclick=()=>preset(AI());
+$('lot').innerHTML=LOTS.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')+'<option value="">직접 설계</option>';
+$('lots').innerHTML=LOTS.map(([k,n,o])=>{const L=C.makeLayout(o);return `<button data-k="${k}">${plan(L,0,o.rearIn)}<b>${n}</b><span>${L.stalls.length}칸, ${o.W}×${o.H} m</span></button>`}).join('');
+const pickLot=k=>{const q=LOTS.find(l=>l[0]===k);if(q)preset(q[2])};$('lot').onchange=ev=>pickLot(ev.target.value);$('lots').onclick=ev=>{const b=ev.target.closest('button');if(b)pickLot(b.dataset.k)};
+$('place').onchange=ev=>preset({place:ev.target.value});$('angle').onchange=ev=>{P.angle=+ev.target.value;preset({...AI(),rearIn:P.angle===90||!P.angle})};
 $('opt').onclick=async()=>{
-  busy=true;$('opt').disabled=true;const all=C.candidates({W:P.W,H:P.H},2.1),f=$('fit');f.className='';let hit=null,i=0;
+  busy=true;$('opt').disabled=true;const all=C.candidates(geo(),2.1),f=$('fit');f.className='';let hit=null,i=0;
   for(const p of all){if(!p.n)break;if(i++%4===0){f.textContent=`${i}번째 배치 검사 중: 칸 ${p.stallW.toFixed(2)} m, 통로 ${p.aisle.toFixed(1)} m`;await new Promise(r=>setTimeout(r,16))}if(C.feasible(p,{rearIn:P.rearIn}).ok){hit=p;break}}
   busy=false;$('opt').disabled=false;
   if(hit){preset({stallW:hit.stallW,aisle:hit.aisle});f.textContent=`후보 ${all.length}개 중 ${i}번째에서 찾았습니다. 칸 ${hit.stallW.toFixed(2)} m, 통로 ${hit.aisle.toFixed(1)} m입니다.`}
@@ -228,13 +238,13 @@ function wire(){
     const e=sim.ego;
     if(tap==='cart'){sim.toggleCart(s.id);return}
     if(e&&e.stall===s){sim.say('판단','지금 사용 중인 칸입니다');return}
-    if(tap==='car'){if(sim.carts.has(s.id))return;if(!sim.cars.delete(s.id)){if(e&&C.overlap(C.box(e),C.box(C.stallPose(s,P.rearIn))))return;sim.addCar(s.id)}sim.wake();return}
+    if(tap==='car'){if(sim.carts.has(s.id))return;if(!sim.cars.delete(s.id)){if(e&&(C.overlap(C.box(e),C.box(C.stallPose(s,P.rearIn))))||sim.world.busy(s,null))return;sim.addCar(s.id)}sim.wake();return}
     if(sim.cars.has(s.id)){sim.say('판단',`${sim.name(s)}은 이미 차 있습니다`);return}
     sim.want=s.id;sim.wake();if(e&&e.mode==='in'&&e.stage==='drive'&&!e.brake)sim.replan();else sim.say('판단',`다음 차량의 목적지로 ${sim.name(s)} 예약`);
   };
 }
 // 모델과 재질을 차례로 불러온 뒤 3D 화면을 연다
-const FILES=[['assets/font.js','글꼴'],['js/three.bundle.js','3D 엔진'],['assets/textures.js','콘크리트 재질과 조명'],['assets/cars.js','차량 모델'],['assets/brain.js','학습한 신경망'],['assets/person.js','보행자 모델'],['assets/box.js','장애물 모델'],['assets/props.js','소품'],['js/garage.js','주차장'],['js/ragdoll.js','보행자 물리'],['js/scene.js','장면']];
+const FILES=[['assets/font.js','글꼴'],['js/three.bundle.js','3D 엔진'],['assets/textures.js','콘크리트 재질과 조명'],['assets/cars.js','차량 모델'],['assets/brain.js','학습한 신경망'],['assets/person.js','보행자 모델'],['assets/box.js','장애물 모델'],['assets/props.js','소품'],['assets/trees.js','나무'],['js/garage.js','주차장'],['js/outdoor.js','옥외 풍경'],['js/ragdoll.js','보행자 물리'],['js/scene.js','장면']];
 const load=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error(u+' 불러오기 실패'));document.head.append(s)});
 async function open3D(){
   const b=$('badge');

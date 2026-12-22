@@ -4,6 +4,13 @@
   'use strict';
   const T = THREE, C = Core, WALL = 3;
   const LOOK = { bg: '#0d0f10', floor: '#62696b', bay: '#4b5356', sun: .9, hemi: .3, env: .62, pool: 1.5, lamp: 26 };
+  // 장소별 빛과 바닥. sky: 천정·지평선·해 색, 구름 양, 밤 여부
+  const PLACE = {
+    under: { ...LOOK, expo: [1.6, 1.25], hemiC: ['#ffffff', '#6d7270'], sunC: '#fff4e4', at: [-17, 46, -13], mirror: 1 },
+    mart: { ...LOOK, floor: '#4a4d50', bay: '#44474a', sun: 3.4, hemi: .8, env: .85, pool: 0, lamp: 0, expo: [1.25, 1.12], hemiC: ['#cfe0f2', '#6b675f'], sunC: '#fff1dc', at: [30, 42, 26], mirror: 0, sky: { top: '#1f5fae', low: '#a9c9de', sun: '#fff3d6', cloud: .55, night: 0 }, fog: ['#b4cad8', 90, 420] },
+    roof: { ...LOOK, floor: '#4c7a60', bay: '#4c7a60', sun: 2.7, hemi: .5, env: .75, pool: 0, lamp: 8, expo: [1.15, 1.1], hemiC: ['#b9b6d6', '#6b5a50'], sunC: '#ffb27a', at: [-46, 17, -16], mirror: 0, sky: { top: '#34507f', low: '#f0a878', sun: '#ffb066', cloud: .7, night: 0 }, fog: ['#d9a58c', 70, 330] },
+    street: { ...LOOK, floor: '#4b4f54', bay: '#4b4f54', sun: .22, hemi: .22, env: .3, pool: 1.7, lamp: 26, expo: [1.5, 1.45], hemiC: ['#6f86b8', '#2c2a2c'], sunC: '#9db4e6', at: [18, 40, 22], mirror: .55, sky: { top: '#0a1024', low: '#2c3350', sun: '#8c9cc8', cloud: .35, night: 1 }, fog: ['#171c2c', 30, 170] }
+  };
   const HOT = '#ff8a4c', BACK = '#58c7ee', PAINT = ['#c9cdce', '#8d9497', '#3a4045', '#6e1d1a', '#5d6a62', '#1d3a66', '#f3f3ef'];
   const OVER = 1, LOW = 2; // 위에서 보는 화면 전용 / 실내 화면 전용 레이어
 
@@ -31,6 +38,25 @@
     const t = new T.DataTexture(a, w, h, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.flipY = true; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true;
     const p = new T.PMREMGenerator(r), o = p.fromEquirectangular(t).texture; t.dispose(); p.dispose(); return o;
   }
+  // 하늘: 그림 파일 없이 색 띠, 해, 구름 무늬로 그린다
+  function skyMesh(k, dir) {
+    const c = x => { const q = new T.Color(x); return new T.Vector3(q.r, q.g, q.b); };
+    const m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, toneMapped: true, uniforms: { top: { value: c(k.top) }, low: { value: c(k.low) }, sc: { value: c(k.sun) }, sd: { value: dir.clone().normalize() }, cl: { value: k.cloud }, nt: { value: k.night } }, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `
+      varying vec3 d; uniform vec3 top, low, sc, sd; uniform float cl, nt;
+      float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+      float fb(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 6; i++) { s += a * ns(p); p = p * 2.03 + vec2(17.1, 9.2); a *= .5; } return s; }
+      void main(){ vec3 v = normalize(d); float y = max(v.y, 0.), s = max(dot(v, sd), 0.); vec3 c = mix(low, top, pow(smoothstep(0., .62, y), .62)); c += sc * (pow(s, 6.) * .22 + pow(s, 48.) * .4) * (1. - nt * .7);
+        if (nt < .5) c += sc * smoothstep(.9993, .9997, s) * 12.;
+        if (v.y > .015) { vec2 p = v.xz / (v.y + .16) * 1.25; float n = fb(p + fb(p * 1.7) * .6), e = fb(p * 1.05 + sd.xz * .22 + fb(p * 1.7) * .6), k = smoothstep(.78 - cl * .42, .98 - cl * .3, n) * smoothstep(.015, .16, v.y); vec3 lit = mix(low * .62 + top * .2, vec3(1.02) * mix(vec3(1.), sc, .45), clamp(.62 + (n - e) * 3.2, 0., 1.)); c = mix(c, mix(lit, lit * .16, nt), k * .82); }
+        if (nt > .5 && v.y > .08) { vec2 q = v.xz / (v.y + .3) * 90.; float r = h2(floor(q)); c += step(.9965, r) * smoothstep(.4, .0, length(fract(q) - .5)) * .8 * smoothstep(.08, .3, v.y); }
+        gl_FragColor = vec4(c, 1.); #include <tonemapping_fragment>
+        #include <colorspace_fragment> }`.replace('gl_FragColor = vec4(c, 1.); #include', 'gl_FragColor = vec4(c, 1.);\n#include') });
+    const o = new T.Mesh(new T.SphereGeometry(380, 48, 24), m); o.renderOrder = -10; o.frustumCulled = false; return o;
+  }
+  function skyEnv(r, k, dir) { const s = new T.Scene(), o = skyMesh(k, dir); o.scale.setScalar(.2); s.add(o); const g = new T.Mesh(new T.CircleGeometry(70, 24).rotateX(-Math.PI / 2).translate(0, -4, 0), new T.MeshBasicMaterial({ color: k.night ? '#15161a' : '#6d6c68' })); s.add(g); const p = new T.PMREMGenerator(r), t = p.fromScene(s, .02, .1, 200).texture; p.dispose(); return t; }
+  // 뼈대 있는 모델 복제
+  function cloneRig(o) { const c = o.clone(), a = [], b = []; o.traverse(x => a.push(x)); c.traverse(x => b.push(x)); const at = x => b[a.indexOf(x)]; a.forEach((x, i) => { if (x.isSkinnedMesh) b[i].bind(new T.Skeleton(x.skeleton.bones.map(at), x.skeleton.boneInverses), x.bindMatrix); }); return c; }
   const canvasTex = (w, h, f, srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 
   class View {
@@ -39,10 +65,10 @@
       r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.AgXToneMapping; host.prepend(r.domElement);
       this.s = new T.Scene(); this.s.background = new T.Color(LOOK.bg); this.sensor = true; this.time = 0; r.setScissorTest(true); r.shadowMap.autoUpdate = false;
       // 네 화면: DOM의 .pane 요소가 자리와 크기를 정하고, 캔버스 하나에 나눠 그린다
-      this.panes = [...host.querySelectorAll('.pane')].map(el => { const c = new T.PerspectiveCamera(32, 1, .1, 400), id = el.dataset.v, low = id === 'drive' || id === 'back'; c.layers.enable(low ? LOW : OVER); return { id, el, cam: c, low, eye: null, look: new T.Vector3(), orbit: { az: .5, el: .74, d: 1, tx: 0, tz: 0 } }; });
+      this.panes = [...host.querySelectorAll('.pane')].map(el => { const c = new T.PerspectiveCamera(32, 1, .1, 900), id = el.dataset.v, low = id === 'drive' || id === 'back'; c.layers.enable(low ? LOW : OVER); return { id, el, cam: c, low, eye: null, look: new T.Vector3(), orbit: { az: .5, el: .74, d: 1, tx: 0, tz: 0 } }; });
       this.hemi = new T.HemisphereLight('#ffffff', '#6d7270', 1); const s = this.sun = new T.DirectionalLight('#fff4e4', 2); s.castShadow = true; s.shadow.mapSize.setScalar(this.small ? 2048 : 4096); s.shadow.bias = -.0003; s.shadow.normalBias = .025; s.shadow.radius = 6; this.s.add(this.hemi, s, s.target);
-      this.s.environment = envMap(r); this.buildMaterials(); this.parts = carGeometry();
-      this.site = new T.Group(); this.under = new T.Group(); this.lid = new T.Group(); this.fleet = new T.Group(); this.fx = new T.Group(); this.marks = new T.Group(); this.s.add(this.marks); this.s.add(this.site, this.under, this.lid, this.fleet, this.fx);
+      this.envs = { under: envMap(r) }; this.s.environment = this.envs.under; this.s.fog = new T.Fog('#000', 1e5, 2e5); this.cfg = PLACE.under; this.place = 'under'; this.buildMaterials(); this.parts = carGeometry();
+      this.site = new T.Group(); this.under = new T.Group(); this.lid = new T.Group(); this.fleet = new T.Group(); this.fx = new T.Group(); this.marks = new T.Group(); this.far = new T.Group(); this.near = new T.Group(); this.movers = new Map(); this.folk = new Map(); this.idle = []; this.traffic = new T.Group(); this.s.add(this.marks, this.far, this.near, this.traffic); this.s.add(this.site, this.under, this.lid, this.fleet, this.fx);
       this.buildEgo(); this.buildFx(); this.buildMirror(); this.bind(); this.theme();
       this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host);
     }
@@ -85,14 +111,14 @@
       };
     }
     renderMirror(p) {
-      const M = this.mirror, c = p.cam, v = M.cam, on = !this.small && p.low; M.rt.viewport.set(0, 0, M.rt.width, M.rt.height); M.u.kRefl.value = on ? 1 : 0; if (!on) return;
+      const M = this.mirror, c = p.cam, v = M.cam, on = !this.small && p.low && this.cfg.mirror > 0; M.rt.viewport.set(0, 0, M.rt.width, M.rt.height); M.u.kRefl.value = on ? this.cfg.mirror : 0; if (!on) return;
       v.position.set(c.position.x, -c.position.y, c.position.z); v.up.set(0, -1, 0); const l = p.look; v.lookAt(l.x, -l.y, l.z); v.updateMatrixWorld(); v.matrixWorldInverse.copy(v.matrixWorld).invert(); v.projectionMatrix.copy(c.projectionMatrix); v.projectionMatrixInverse.copy(c.projectionMatrixInverse);
       M.u.mRefl.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
       const hide = [this.under, this.fx, this.marks].map(o => [o, o.visible]); for (const [o] of hide) o.visible = false;
       this.r.setRenderTarget(M.rt); this.r.clear(); this.r.render(this.s, v); this.r.setRenderTarget(null); for (const [o, w] of hide) o.visible = w;
     }
     theme() {
-      const c = LOOK, m = this.m; m.floor.color.set(c.floor); m.bay.color.set(c.bay); this.hemi.intensity = c.hemi; this.sun.intensity = c.sun;
+      const c = this.cfg, m = this.m; this.hemi.color.set(c.hemiC[0]); this.hemi.groundColor.set(c.hemiC[1]); this.sun.color.set(c.sunC); m.floor.color.set(c.floor); m.bay.color.set(c.bay); this.hemi.intensity = c.hemi; this.sun.intensity = c.sun;
       for (const k in m) if (m[k].isMeshStandardMaterial) m[k].envMapIntensity = c.env * ({ paint: 1.7, egoPaint: 1.7, glass: .9, egoGlass: 1.2, floor: .8, bay: .8, cut: 1, wall: 1.5, dado: 1.2, column: 1.6, zoneF: .8, zoneW: 1.4, ceil: 1.5, duct: 1.6, frame: 1.4, fire: 2, red: 1.6, yellow: 2.4, slab: 1.4, cover: 1.6, person: 2 }[k] || 1);
       m.floor.lightMapIntensity = m.bay.lightMapIntensity = c.pool; m.zoneF.lightMapIntensity = c.pool * 1.15; m.wall.lightMapIntensity = 2.3; m.dado.lightMapIntensity = 2; m.column.lightMapIntensity = 2.1; m.zoneW.lightMapIntensity = 2.4; this.lamp.intensity = c.lamp;
     }
@@ -105,18 +131,68 @@
       const o = new T.Mesh(planeXZ(h * w / 128, h, 0, 0, 0), M); o.userData.own = true; o.receiveShadow = lit; o.position.set(x, y, z); o.rotation.y = rot; o.renderOrder = 2; p.add(o); return o;
     }
     setLayout(L) {
-      this.L = L; for (const g of [this.site, this.under, this.lid, this.marks]) this.clear(g); this.vacKey = null; this.fleetKey = null; const { W, H } = L;
-      buildGarage(this, L, { boxG, planeXZ, merge, worldUV, canvasTex, LOOK, WALL, OVER, LOW, BACK });
-      const s = this.sun, R = Math.max(W, H) * .66 + 5; s.position.set(W / 2 - 17, 46, H / 2 - 13); s.target.position.set(W / 2, 0, H / 2); Object.assign(s.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 5, far: 100 }); s.shadow.camera.updateProjectionMatrix();
+      this.L = L; for (const g of [this.site, this.under, this.lid, this.marks, this.far, this.near]) this.clear(g); this.vacKey = null; this.fleetKey = null; const { W, H } = L;
+      const place = L.place in PLACE ? L.place : 'under', k = this.cfg = PLACE[place]; this.place = place;
+      if (k.sky && !this.envs[place]) this.envs[place] = skyEnv(this.r, k.sky, new T.Vector3(...k.at)); this.s.environment = this.envs[place];
+      if (this.skyO) { this.s.remove(this.skyO); this.skyO.material.dispose(); this.skyO.geometry.dispose(); this.skyO = null; } if (k.sky) { this.skyO = skyMesh(k.sky, new T.Vector3(...k.at)); this.skyO.position.set(W / 2, 0, H / 2); this.s.add(this.skyO); }
+      this.m.floor.roughness = place === 'under' ? .46 : place === 'street' ? .5 : .92; this.m.bay.roughness = place === 'under' ? .55 : this.m.floor.roughness; this.theme();
+      buildGarage(this, L, { K: k, place, boxG, planeXZ, merge, worldUV, canvasTex, LOOK, WALL, OVER, LOW, BACK });
+      const s = this.sun, R = Math.max(W, H) * .66 + 5; { const a = new T.Vector3(...k.at).setLength(60); s.position.set(W / 2 + a.x, a.y, H / 2 + a.z); } s.target.position.set(W / 2, 0, H / 2); Object.assign(s.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 5, far: 130 }); s.shadow.camera.updateProjectionMatrix();
     }
     // 같은 칸은 늘 같은 차종으로 보이도록 칸 번호에서 정한다
-    kind(id, c) { if (c.hue === 6) return 'x5'; const k = (id * 7919 + c.hue * 131) % 20; return k < 5 ? 'x5' : k < 10 ? 'sedan' : k < 13 ? 'hatch' : k < 15 ? 'compact' : k < 17 ? 'van' : k < 19 ? 'suv' : 'covered'; }
+    kind(id, c) { if (c.hue === 6) return 'x5'; const k0 = ((c.look == null ? id * 7919 : c.look) + c.hue * 131) % 20, k = this.L && this.L.stalls.length > 110 && k0 < 4 ? 5 + k0 : k0; return k < 5 ? 'x5' : k < 10 ? 'sedan' : k < 13 ? 'hatch' : k < 15 ? 'compact' : k < 17 ? 'van' : k < 19 ? 'suv' : 'covered'; }
     syncFleet(sim) {
-      let key = ''; for (const [k, c] of sim.cars) key += k + ':' + c.hue + ','; if (key === this.fleetKey) return; this.fleetKey = key; for (const o of this.fleet.children) o.dispose(); this.fleet.clear();
+      let key = ''; for (const [k, c] of sim.cars) key += k + ':' + c.hue + '.' + c.look + ','; if (key === this.fleetKey) return; this.fleetKey = key; for (const o of this.fleet.children) o.dispose(); this.fleet.clear();
       const G = { x5: [], sedan: [], hatch: [], compact: [], van: [], suv: [], covered: [] }, o = new T.Object3D(), col = new T.Color(); for (const [k, c] of sim.cars) G[this.kind(k, c)].push(c);
       const put = (g, m, list, cast, paint, y = 0) => { const im = new T.InstancedMesh(g, m, list.length); im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; list.forEach((c, i) => { o.position.set(c.pose.x, y, c.pose.y); o.rotation.y = -c.pose.th; o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (paint) im.setColorAt(i, col.set(PAINT[c.hue])); }); this.fleet.add(im); return im; };
       for (const k in G) if (G[k].length) for (const p in this.parts[k]) put(this.parts[k][p], this.m[k + '.' + p] || this.m[p], G[k], /paint|trim|glass|tyre|cover|body|wheel/.test(p), p === 'paint' || p === 'body');
       if (sim.cars.size) put(this.blobG, this.blobM, [...sim.cars.values()], false, false, .016).renderOrder = 1;
+    }
+    // 움직이는 다른 차: 바퀴 묶음을 네 개로 나눠 따로 굴리고 꺾는다
+    splitWheels(kind) {
+      this.cut = this.cut || {}; if (this.cut[kind]) return this.cut[kind]; const out = [], P = this.parts[kind], names = Object.keys(P).filter(k => /wheel|tyre|rim/.test(k)), box = new T.Box3(); names.forEach(n => { P[n].computeBoundingBox(); box.union(P[n].boundingBox); }); const mx = (box.min.x + box.max.x) / 2;
+      for (const fx of [0, 1]) for (const fz of [0, 1]) {
+        const w = { front: !!fx, at: null, parts: [] }, bb = new T.Box3(); for (const n of names) { const g = P[n].index ? P[n].toNonIndexed() : P[n].clone(), a = g.attributes, c = a.position.count, keep = []; for (let i = 0; i < c; i += 3) { const x = (a.position.getX(i) + a.position.getX(i + 1) + a.position.getX(i + 2)) / 3, z = (a.position.getZ(i) + a.position.getZ(i + 1) + a.position.getZ(i + 2)) / 3; if ((x > mx) == !!fx && (z > 0) == !!fz) keep.push(i, i + 1, i + 2); } const q = new T.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) if (a[k]) { const s = a[k].itemSize, v = new Float32Array(keep.length * s); keep.forEach((i, j) => { for (let e = 0; e < s; e++) v[j * s + e] = a[k].array[i * s + e]; }); q.setAttribute(k, new T.BufferAttribute(v, s)); } if (keep.length) { q.computeBoundingBox(); bb.union(q.boundingBox); w.parts.push([n, q]); } }
+        const c = bb.getCenter(new T.Vector3()); w.at = c; for (const [, q] of w.parts) q.translate(-c.x, -c.y, -c.z); w.r = (bb.max.y - bb.min.y) / 2 || .33; if (w.parts.length) out.push(w);
+      } return this.cut[kind] = out;
+    }
+    mover(a) {
+      let kind = this.kind(a.id, a); if (kind === 'covered') kind = 'sedan'; const g = new T.Group(), P = this.parts[kind], M = n => this.m[kind + '.' + n] || this.m[n], col = new T.Color(PAINT[a.hue]), wheels = [];
+      for (const n in P) if (!/wheel|tyre|rim/.test(n)) { const paint = n === 'paint' || n === 'body', im = new T.InstancedMesh(P[n], M(n), 1); im.setMatrixAt(0, new T.Matrix4()); if (paint) im.setColorAt(0, col); im.castShadow = !/lens/.test(n); im.receiveShadow = true; im.frustumCulled = false; g.add(im); }
+      for (const w of this.splitWheels(kind)) { const o = new T.Group(), b = new T.Group(); o.position.copy(w.at); o.add(b); for (const [n, q] of w.parts) { const e = new T.Mesh(q, M(n)); e.castShadow = true; b.add(e); } g.add(o); wheels.push([o, b, w]); }
+      const blob = new T.Mesh(this.blobG, this.blobM); blob.position.y = .016; blob.renderOrder = 1; g.add(blob);
+      this.glowT = this.glowT || canvasTex(64, 64, q => { const r = q.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); });
+      const lamp = (c, x, y, z, k) => { const o = new T.Sprite(new T.SpriteMaterial({ map: this.glowT, color: c, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false })); o.position.set(x, y, z); o.scale.setScalar(k); g.add(o); return o; };
+      const L = { head: [-.62, .62].map(z => lamp('#fff2d8', 3.42, .72, z, .5)), tail: [-.66, .66].map(z => lamp('#ff2012', -.86, .86, z, .42)), back: [-.5, .5].map(z => lamp('#ffffff', -.88, .78, z, .4)), sig: [[3.3, -.78], [3.3, .78], [-.82, -.78], [-.82, .78]].map(([x, z]) => lamp('#ff9a1f', x, .76, z, .5)) };
+      this.traffic.add(g); const o = { g, wheels, L, spin: 0 }; this.movers.set(a.id, o); return o;
+    }
+    syncTraffic(sim, dt) {
+      const live = new Set(); for (const a of sim.world.cars) {
+        live.add(a.id); const o = this.movers.get(a.id) || this.mover(a); o.g.position.set(a.x, 0, a.y); o.g.rotation.y = -a.th; o.spin -= a.v * a.dir * dt; for (const [s, b, w] of o.wheels) { if (w.front) s.rotation.y = -a.steer; b.rotation.z = o.spin / w.r; }
+        const night = this.place !== 'mart', stop = a.brake || a.v < .12 || a.v < (o.was || 0) - .01; o.was = a.v; for (const l of o.L.head) l.material.opacity = night ? .75 : .3; for (const l of o.L.tail) { l.material.opacity = stop ? 1 : night ? .4 : .08; l.scale.setScalar(stop ? .6 : .36); } for (const l of o.L.back) l.visible = a.dir < 0; const on = (a.tag === 'park' || a.mode === 'in' && a.path.length - a.i < 260) && sim.t % .8 < .42; for (const l of o.L.sig) l.visible = on;
+      } for (const [id, o] of this.movers) if (!live.has(id)) { this.traffic.remove(o.g); o.g.traverse(x => { if (x.isInstancedMesh) x.dispose(); if (x.isSprite) x.material.dispose(); }); this.movers.delete(id); }
+    }
+    // 보행자 옷차림: 한 모델의 꼭짓점 색을 부위별로 바꿔 여덟 벌을 만든다. 반팔·반바지는 팔다리 아래쪽을 살색으로 칠한다
+    wardrobe(mesh) {
+      const g = mesh.geometry, c = g.attributes.color, J = g.attributes.skinIndex, W = g.attributes.skinWeight, names = mesh.skeleton.bones.map(b => b.name), n = c.count, hex = h => new T.Color(h), part = new Uint8Array(n), bone = [];
+      const REF = [['#d3a184', 1], ['#c4502a', 2], ['#8f3517', 3], ['#2b3850', 4], ['#eceae3', 5], ['#17130f', 6]].map(([h, k]) => [hex(h), k]);
+      for (let i = 0; i < n; i++) { let bd = .012, k = 0; for (const [q, p] of REF) { const d = (c.getX(i) - q.r) ** 2 + (c.getY(i) - q.g) ** 2 + (c.getZ(i) - q.b) ** 2; if (d < bd) { bd = d; k = p; } } part[i] = k; let bw = 0, bi = 0; for (let e = 0; e < 4; e++) { const w = W.getComponent(i, e); if (w > bw) { bw = w; bi = J.getComponent(i, e); } } bone.push(names[bi]); }
+      const SET = [['#d3a184', '#c4502a', '#2b3850', '#eceae3', '#17130f', 0], ['#c98f6d', '#2f4a43', '#3b3a38', '#20211f', '#2a1d14', 0], ['#e0b494', '#e6e2d8', '#6f7f95', '#c7442e', '#3a2618', 1], ['#a9714f', '#28324a', '#8a7a62', '#efece4', '#0f0d0c', 0], ['#dcae90', '#d9a93a', '#24262b', '#24262b', '#4a3323', 1], ['#c08a68', '#7a8a6a', '#1f2f4c', '#e4e0d6', '#6b6660', 2], ['#8a5a3e', '#b6465a', '#4a4d52', '#f0eee8', '#0d0b0a', 0], ['#e3bb9f', '#4a6f94', '#c9bda6', '#7a5238', '#1b1613', 3]];
+      this.looks = SET.map(([skin, top, leg, shoe, hair, cut]) => { const h = g.clone(), a = new Float32Array(n * 3), C = [null, hex(skin), hex(top), hex(top).multiplyScalar(.62), hex(leg), hex(shoe), hex(hair)]; for (let i = 0; i < n; i++) { let k = part[i], q = k ? C[k] : null; if (cut & 1 && (k === 2 || k === 3) && /^[ew][LR]$/.test(bone[i])) q = C[1]; if (cut & 2 && k === 4 && /^[ka][LR]$/.test(bone[i])) q = C[1]; a.set(q ? [q.r, q.g, q.b] : [c.getX(i), c.getY(i), c.getZ(i)], i * 3); } h.setAttribute('color', new T.BufferAttribute(a, 3)); return h; });
+    }
+    person(m) {
+      let o = this.idle.pop(); if (!o) { const g = new T.Group(); g.add(cloneRig(this.model)); this.s.add(g); o = { g, doll: new Ragdoll(g) }; g.traverse(x => { if (x.isSkinnedMesh) o.mesh = x; }); }
+      o.mesh.geometry = this.looks[m.look % 8]; o.g.scale.setScalar(m.size); o.g.visible = true; o.at = null; o.doll.ph = m.look % 7; o.doll.walk(0); this.folk.set(m.id, o); return o;
+    }
+    syncFolk(sim, dt) {
+      if (!this.model) return; const f = sim.fallen, live = new Set(), e = sim.ego, L = sim.L;
+      for (const m of sim.world.peds) { live.add(m.id); const o = this.folk.get(m.id) || this.person(m), g = o.g; if (o.doll.on) o.doll.stop(); const was = o.at; g.position.set(m.x, 0, m.y); const a = Math.atan2(m.nx, m.ny), d = C.wrap(a - g.rotation.y); g.rotation.y = was ? g.rotation.y + d * Math.min(1, .25 + dt * 6) : a; const step = was ? Math.min(.3, Math.hypot(was[0] - m.x, was[1] - m.y)) : 0; o.doll.walk(step / m.size); o.at = [m.x, m.y]; g.visible = m.x > -.4 || this.place !== 'under' || L.rows.length > 2; }
+      if (f) { // 부딪친 사람은 걷기 동작을 멈추고 래그돌로 넘어간다
+        const m = f.who; live.add(m.id); const o = this.folk.get(m.id) || this.person(m), doll = o.doll; this.doll = doll;
+        if (this.fallN !== f) { this.fallN = f; o.g.position.set(f.x, 0, f.y); o.g.rotation.y = Math.atan2(f.nx, f.ny); this.shake = Math.min(1, Math.hypot(f.vx, f.vy) / 3); doll.start(f); }
+        if (dt > 0) { const obs = sim.actual().filter(q => Math.hypot(q.x - f.x, q.y - f.y) < 10).map(q => ({ ...q, h: q.hl < .3 ? () => 3 : q.hl < .6 ? () => .5 : () => 1.5 })); if (e) obs.push({ ...C.box(e), h: u => u > 1.25 ? .98 : u > .7 ? 1.25 : 1.68 }); doll.step(dt, obs, L.W, L.H); if (doll.p && doll.p.pel) f.end = [doll.p.pel.x, doll.p.pel.z]; }
+      } else this.fallN = null;
+      for (const [id, o] of this.folk) if (!live.has(id)) { if (o.doll.on) o.doll.stop(); o.g.visible = false; this.idle.push(o); this.folk.delete(id); }
     }
     buildEgo() {
       const g = this.ego = new T.Group(), P = this.parts, m = this.m, as = { paint: m.egoPaint, glass: m.egoGlass, head: m.egoHead, tail: m.egoTail }; this.s.add(g);
@@ -148,8 +224,8 @@
       this.curtain = [0, 1, 2, 3].map(() => put(new T.PlaneGeometry(1, .55).translate(0, .275, 0), glow({ map: rise, opacity: .2 }))); B.traverse(o => o.layers.enable(LOW));
       this.tagC = document.createElement('canvas'); this.tagC.width = 512; this.tagC.height = 112; this.tagT = new T.CanvasTexture(this.tagC); this.tagT.colorSpace = T.SRGBColorSpace; this.tag = new T.Sprite(new T.SpriteMaterial({ map: this.tagT, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); this.tag.scale.set(2.5, .547, 1); this.tag.layers.set(LOW); this.tag.renderOrder = 9; f.add(this.tag);
       this.halo = new T.Mesh(planeXZ(6.4, 3.8, 1.3, 0, 0), new T.MeshBasicMaterial(add({ color: '#ff6a35', opacity: .55, alphaMap: canvasTex(128, 80, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.filter = 'blur(9px)'; g.fillStyle = '#fff'; g.fillRect(24, 22, w - 48, h - 44); }, false) }))); this.halo.layers.set(OVER); this.halo.renderOrder = 2; f.add(this.halo);
-      const G = new T.GLTFLoader(); this.carts = new T.Group(); this.s.add(this.carts); this.ped = new T.Group(); this.ped.visible = false; this.s.add(this.ped);
-      G.parse(bytes(ASSETS.person).buffer, '', d => { const o = d.scene; o.traverse(x => { if (x.isMesh) { x.castShadow = true; x.frustumCulled = false; x.material = this.m.person; } }); o.updateMatrixWorld(true); const b = new T.Box3().setFromObject(o, true); o.scale.multiplyScalar(1.72 / (b.max.y - b.min.y)); o.rotation.y = 0; this.ped.add(o); this.doll = new Ragdoll(this.ped); this.doll.walk(0); }, e => console.warn(e));
+      const G = new T.GLTFLoader(); this.carts = new T.Group(); this.s.add(this.carts);
+      G.parse(bytes(ASSETS.person).buffer, '', d => { const o = d.scene; o.traverse(x => { if (x.isMesh) { x.castShadow = true; x.frustumCulled = false; x.material = this.m.person; } }); o.updateMatrixWorld(true); const b = new T.Box3().setFromObject(o, true); o.scale.multiplyScalar(1.72 / (b.max.y - b.min.y)); o.rotation.y = 0; o.traverse(x => { if (x.isSkinnedMesh) this.wardrobe(x); }); this.model = o; this.doll = new Ragdoll(o); }, e => console.warn(e));
       for (const k in ASSETS.props || {}) G.parse(bytes(ASSETS.props[k]).buffer, '', d => { d.scene.traverse(x => { if (x.isMesh) { x.receiveShadow = true; x.material.envMapIntensity = 1.6; } }); (this.props = this.props || {})[k] = d.scene; if (Object.keys(this.props).length === Object.keys(ASSETS.props).length && this.placeProps) this.placeProps(); });
       G.parse(bytes(ASSETS.box).buffer, '', d => { const o = d.scene; o.traverse(x => { if (x.isMesh) x.castShadow = x.receiveShadow = true; }); const b = new T.Box3().setFromObject(o), s = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3()); const w = new T.Group(), i = new T.Group(); i.add(o); o.position.set(-c.x, -b.min.y, -c.z); const turn = s.z > s.x; i.rotation.y = turn ? Math.PI / 2 : 0; w.add(i); const X = turn ? s.z : s.x, Z = turn ? s.x : s.z; w.scale.set(1 / X, .62 / s.y, .64 / Z); this.boxModel = w; }, e => console.warn(e));
     }
@@ -159,15 +235,15 @@
       this.path.geometry.dispose(); const h = new T.BufferGeometry(); h.setAttribute('position', new T.BufferAttribute(pos, 3)); h.setAttribute('color', new T.BufferAttribute(col, 3)); h.setAttribute('uv', new T.BufferAttribute(uv, 2)); h.setIndex(ix); this.path.geometry = h; this.pathOf = P;
     }
     fill(o, list) { const a = o.geometry.attributes.position, n = Math.min(list.length, a.count); for (let i = 0; i < n; i++) a.setXYZ(i, ...list[i]); a.needsUpdate = true; o.geometry.setDrawRange(0, n); o.visible = n > 0; }
-    onStall(o, s) { o.visible = !!s; if (s) { o.position.set(s.x, .022, s.y); o.scale.set(s.w - .1, 1, 4.95); } }
+    onStall(o, s) { o.visible = !!s; if (s) { o.position.set(s.x, .022, s.y); o.rotation.y = Math.PI / 2 - s.out; o.scale.set(s.su - .1, 1, s.sv - .05); } }
     setTarget(s) {
-      this.target.visible = !!s; if (!s || this.tgt === s) return; this.tgt = s; const w = s.w - .12, d = 4.9, x = w / 2, z = d / 2; this.target.position.set(s.x, .026, s.y); this.floorGlow.scale.set(w, 1, d);
+      this.target.visible = !!s; if (!s || this.tgt === s) return; this.tgt = s; const w = s.su - .12, d = s.sv - .1, x = w / 2, z = d / 2; this.target.position.set(s.x, .026, s.y); this.target.rotation.y = Math.PI / 2 - s.out; this.floorGlow.scale.set(w, 1, d);
       [[0, -z, w, 0], [0, z, w, 0], [-x, 0, d, 1], [x, 0, d, 1]].forEach(([a, b, l, t], i) => { for (const o of [this.edges[i], this.curtain[i]]) { o.position.set(a, .01, b); o.rotation.y = t ? Math.PI / 2 : 0; o.scale.x = l; } }); [[-x, -z], [x, -z], [-x, z], [x, z]].forEach(([a, b], i) => this.posts[i].position.set(a, 0, b));
     }
     // 빈칸은 초록, 막힌 칸은 빨강으로 (위에서 보는 화면)
     setVacant(sim) {
       const L = sim.L; let key = ''; const free = [], bad = []; for (const s of L.stalls) if (!sim.cars.has(s.id)) { const c = sim.carts.get(s.id); (c && c.seen ? bad : free).push(s); key += s.id + (c && c.seen ? 'x' : ','); } if (key === this.vacKey) return; this.vacKey = key;
-      for (const k of ['vac', 'bad']) { if (this[k]) { this[k].geometry.dispose(); this[k].material.dispose(); this.marks.remove(this[k]); this[k] = null; } } const mk = (l, c, o) => { if (!l.length) return null; const m = new T.Mesh(merge(l.map(s => planeXZ(s.w - .16, 4.84, s.x, .016, s.y))), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false })); m.layers.set(OVER); m.renderOrder = 1; this.marks.add(m); return m; };
+      for (const k of ['vac', 'bad']) { if (this[k]) { this[k].geometry.dispose(); this[k].material.dispose(); this.marks.remove(this[k]); this[k] = null; } } const mk = (l, c, o) => { if (!l.length) return null; const m = new T.Mesh(merge(l.map(s => planeXZ(s.su - .16, s.sv - .16, 0, 0, 0).rotateY(Math.PI / 2 - s.out).translate(s.x, .016, s.y))), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false })); m.layers.set(OVER); m.renderOrder = 1; this.marks.add(m); return m; };
       updateGarage(this, sim); this.vac = mk(free, '#3fbf83', .2); this.bad = mk(bad, '#e0452a', .55);
     }
     update(sim) {
@@ -179,7 +255,7 @@
         this.m.egoTail.emissiveIntensity = (e.brake || e.stage === 'hit' || Math.abs(e.v) < Math.abs(this.lastV || 0) - .02 || Math.abs(e.v) < .1 ? 6 : 1) * .22; if (this.pathOf !== e.plan.path) this.setPath(e.plan.path); this.path.geometry.setDrawRange(e.i * 6, Infinity);
         const P = e.plan.path, bk = e.dir < 0; this.halo.position.set(e.x, .02, e.y); this.halo.rotation.y = -e.th; this.radar.rotation.y = -e.th + (bk ? Math.PI : 0); { const o = bk ? .1 : 2.6; this.radar.position.set(e.x + Math.cos(e.th) * o, .045, e.y + Math.sin(e.th) * o); } this.radar.visible = sen && e.stage !== 'done';
         this.chevs.forEach((o, i) => { const k = e.i + 38 + Math.round((i * 22 + (this.still ? 0 : now * 14 % 22))), q = P[k]; o.visible = !!q; if (q) { o.position.set(q.x, .05, q.y); o.rotation.y = -q.th + (q.dir < 0 ? Math.PI : 0); o.material.opacity = (1 - i / 5) * .8; } });
-        this.tag.visible = e.mode === 'in' && e.stage !== 'done'; if (this.tag.visible) { const s = e.stall, t = `${String.fromCharCode(65 + s.row)}${s.col + 1}  |  ${((P.length - e.i) * .1).toFixed(1)}m`; this.tag.position.set(s.x, 1.05, s.y + s.side * 2.2); if (t !== this.tagS && now - (this.tagAt || 0) > .15) { this.tagS = t; this.tagAt = now; const g = this.tagC.getContext('2d'); g.clearRect(0, 0, 512, 112); g.font = '600 58px "Pretendard Variable","Noto Sans KR",sans-serif'; const w = g.measureText(t).width + 48; g.fillStyle = 'rgba(38,20,14,.78)'; g.beginPath(); g.roundRect((512 - w) / 2, 8, w, 96, 14); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 256, 58); this.tagT.needsUpdate = true; } }
+        this.tag.visible = e.mode === 'in' && e.stage !== 'done'; if (this.tag.visible) { const s = e.stall, t = `${String.fromCharCode(65 + s.row)}${s.col + 1}  |  ${((P.length - e.i) * .1).toFixed(1)}m`; { const [x, y] = C.spot(s, 0, s.sv / 2 - .3); this.tag.position.set(x, 1.05, y); } if (t !== this.tagS && now - (this.tagAt || 0) > .15) { this.tagS = t; this.tagAt = now; const g = this.tagC.getContext('2d'); g.clearRect(0, 0, 512, 112); g.font = '600 58px "Pretendard Variable","Noto Sans KR",sans-serif'; const w = g.measureText(t).width + 48; g.fillStyle = 'rgba(38,20,14,.78)'; g.beginPath(); g.roundRect((512 - w) / 2, 8, w, 96, 14); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 256, 58); this.tagT.needsUpdate = true; } }
         if (sen) {
           if (e.hits.length) { const a = this.fan.geometry.attributes.position; this.fan.material.uniforms.o.value.set(e.x + Math.cos(e.th) * 1.3, .028, e.y + Math.sin(e.th) * 1.3); a.setXYZ(0, e.x + Math.cos(e.th) * 1.3, .028, e.y + Math.sin(e.th) * 1.3); e.hits.forEach((h, i) => a.setXYZ(i + 1, h[0], .028, h[1])); a.needsUpdate = true; } else this.fan.visible = false;
           const at = (k, H) => e.hits.filter(h => h[2] === k).flatMap(h => H.map(y => [h[0], y, h[1]])); this.fill(this.pts, at(1, [.3, .5, .7, .9, 1.1])); this.fill(this.odd, at(2, [.3, .6, .9, 1.2]));
@@ -190,13 +266,7 @@
       if (!e) { this.tag.visible = false; for (const o of this.chevs) o.visible = false; }
       if (this.boxModel) { while (this.carts.children.length > sim.carts.size) this.carts.remove(this.carts.children[0]); while (this.carts.children.length < sim.carts.size) this.carts.add(this.boxModel.clone()); }
       let i = 0; for (const c of sim.carts.values()) { const o = this.carts.children[i++]; if (o) { o.position.set(c.b.x, .01, c.b.y); o.rotation.y = -c.b.th; } }
-      const f = sim.fallen, doll = this.doll; // 부딪친 사람은 걷기 동작을 멈추고 래그돌로 넘어간다
-      if (doll && doll.ok) {
-        if (f && this.fallN !== f) { this.fallN = f; this.ped.position.set(f.x, 0, f.y); this.ped.rotation.y = Math.atan2(f.nx, f.ny); this.shake = Math.min(1, Math.hypot(f.vx, f.vy) / 3); doll.start(f); }
-        if (f && dt > 0) { const obs = sim.actual().filter(o => Math.hypot(o.x - f.x, o.y - f.y) < 10).map(o => ({ ...o, h: o.hl < .3 ? () => 3 : o.hl < .6 ? () => .5 : () => 1.5 })); if (e) obs.push({ ...C.box(e), h: u => u > 1.25 ? .98 : u > .7 ? 1.25 : 1.68 }); doll.step(dt, obs, L.W, L.H); }
-        if (!f && doll.on) { doll.stop(); this.fallN = null; }
-      }
-      const p = sim.ped; this.ped.visible = !!p || !!f; if (p) { const was = this.pedAt; this.ped.position.set(p.x, 0, p.y); this.ped.rotation.y = Math.atan2(p.nx, p.ny); if (doll && !doll.on) doll.walk(was ? Math.min(.3, Math.hypot(was[0] - p.x, was[1] - p.y)) : 0); this.pedAt = [p.x, p.y]; }
+      this.syncTraffic(sim, dt); this.syncFolk(sim, dt);
       this.adapt(); this.r.shadowMap.needsUpdate = true;
       // 큰 화면은 매번, 보조 화면은 한 프레임에 하나씩 돌아가며 그린다
       const list = this.panes.filter(p => p.w > 0), big = list.find(p => p.el.classList.contains('main')) || list[0], sub = list.filter(p => p !== big); for (const p of list) this.camera(p, e); this.turn = (this.turn || 0) + 1;
@@ -208,7 +278,7 @@
       if (this.cnt > 60 && this.avg > 40 && (this.tier || 0) < 3) { this.tier = (this.tier || 0) + 1; this.cnt = 0; if (this.tier === 1) this.resize(); else this.small = true; }
     }
     draw(p) {
-      const r = this.r, H = this.host.clientHeight; this.lid.visible = p.low; r.toneMappingExposure = p.low ? 1.6 : 1.25; this.flowM.uniforms.px.value = r.getPixelRatio(); this.site.visible = true; if (p.low) for (const s of this.signs || []) for (const a of s.at) for (const o of a.o) o.visible = Math.hypot(a.x - p.cam.position.x, a.y - p.cam.position.z) > 4.2; const k = Math.min(1, p.cam.position.distanceTo(this.tag.position) * .062); this.tag.scale.set(2.5 * k, .547 * k, 1); this.renderMirror(p);
+      const r = this.r, H = this.host.clientHeight; this.lid.visible = this.near.visible = p.low; this.far.visible = !p.low; if (this.skyO) { this.skyO.visible = p.low; this.skyO.position.set(p.cam.position.x, 0, p.cam.position.z); } { const k = this.cfg, f = this.s.fog; if (p.low && k.fog) { f.color.set(k.fog[0]); f.near = k.fog[1]; f.far = k.fog[2]; } else { f.near = 1e5; f.far = 2e5; } } r.toneMappingExposure = this.cfg.expo[p.low ? 0 : 1]; this.flowM.uniforms.px.value = r.getPixelRatio(); this.site.visible = true; if (p.low) for (const s of this.signs || []) for (const a of s.at) for (const o of a.o) o.visible = Math.hypot(a.x - p.cam.position.x, a.y - p.cam.position.z) > 4.2; const k = Math.min(1, p.cam.position.distanceTo(this.tag.position) * .062); this.tag.scale.set(2.5 * k, .547 * k, 1); this.renderMirror(p);
       r.setViewport(p.x, H - p.y - p.h, p.w, p.h); r.setScissor(p.x, H - p.y - p.h, p.w, p.h); r.render(this.s, p.cam);
     }
     camera(p, e) {
@@ -223,7 +293,7 @@
         else { const b = 9 * o.d, tx = inA && e.mode === 'in' ? (ex + s.x) / 2 : ex + dx; eye = [clampX((inA ? Math.max(ex, e.mode === 'in' ? s.x : ex) : ex) + dx * b + (inA ? 0 : 0)), 2.55, inA ? ay + s.side * (L.aisle / 2 - .25) : ez + dz * b]; look = [tx, .5, inA ? ay - s.side * 1.4 : ez]; }
         if (inA && s) { const jump = p.lane !== s.aisle; p.lane = s.aisle; if (jump) p.eye = null; } else if (!inA) p.lane = -1;
       }
-      const cut = p.id === 'drive' && this.fallN && this.doll.on; // 사고 순간에는 앞쪽에서 차와 사람을 함께 잡는다
+      const cut = p.id === 'drive' && this.fallN && this.doll && this.doll.on; // 사고 순간에는 앞쪽에서 차와 사람을 함께 잡는다
       if (cut) { const f = this.fallN, v = Math.hypot(f.vx, f.vy) || 1, a = f.vx / v, b = f.vy / v, q = this.doll.p.pel, s = f.x * b - f.y * a > ex * b - ez * a ? -1 : 1, D = Math.max(6.5, (q.x - f.x) * a + (q.z - f.y) * b + 4.4); eye = [clampX(f.x + a * D + b * s * 1.5), 1.55, Math.max(.8, Math.min(H + 7, f.y + b * D - a * s * 1.5))]; look = [q.x * .75 + ex * .25, Math.max(.5, q.y * .8), q.z * .75 + ez * .25]; fov = 52; k = .12; }
       if (!!p.cut !== !!cut) { p.cut = cut; p.eye = null; }
       const c = p.cam; if (!p.eye || this.still || p.eye.distanceTo(new T.Vector3(...eye)) > 26 && p.low) { p.eye = new T.Vector3(...eye); p.look.set(...look); } else { const f = this.drag === p ? .5 : k; p.eye.lerp(new T.Vector3(...eye), f); p.look.lerp(new T.Vector3(...look), f); }
@@ -237,7 +307,7 @@
     paneAt(ev) { const b = this.host.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top; return this.panes.find(p => p.w > 0 && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h); }
     pick(ev) {
       const p = this.paneAt(ev); if (!p || !this.L) return; const b = this.host.getBoundingClientRect(), v = new T.Vector2((ev.clientX - b.left - p.x) / p.w * 2 - 1, 1 - (ev.clientY - b.top - p.y) / p.h * 2), rc = new T.Raycaster(); rc.setFromCamera(v, p.cam);
-      const q = rc.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3()); return q && this.L.stalls.find(s => Math.abs(s.x - q.x) < s.w / 2 && Math.abs(s.y - q.z) < 2.5);
+      const q = rc.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3()); return q && this.L.stalls.find(s => { const c = Math.cos(s.out), n = Math.sin(s.out), a = q.x - s.x, b = q.z - s.y; return Math.abs(-a * n + b * c) < s.su / 2 && Math.abs(a * c + b * n) < s.sv / 2; });
     }
     zoom(f, p) { p.orbit.d = Math.max(p.low ? .6 : .2, Math.min(p.low ? 1.5 : 1.6, p.orbit.d * f)); }
     bind() {

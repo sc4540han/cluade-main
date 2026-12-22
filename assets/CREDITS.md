@@ -9,6 +9,7 @@
 | box.js | [Cardboard Box 01](https://polyhaven.com/a/cardboard_box_01) | Poly Haven | CC0 | 텍스처 축소 |
 | props.js | [Korean Fire Extinguisher 01](https://polyhaven.com/a/korean_fire_extinguisher_01), [Security Camera 01](https://polyhaven.com/a/security_camera_01) | Poly Haven | CC0 | 면 수와 텍스처 축소 |
 | textures.js | [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001), [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008), [Skylit Garage](https://polyhaven.com/a/skylit_garage) | Poly Haven | CC0 | 크기 축소, 색 보정 |
+| trees.js | [ez-tree](https://github.com/dgreenheck/ez-tree) 1.1.0 | Daniel Greenheck | MIT | 나무 3그루를 생성해 압축, 잎 그림 포함 (`tools/build-trees.mjs`) |
 | font.js | [Pretendard](https://github.com/orioncactus/pretendard) | 길형진 | SIL OFL 1.1 | 쓰는 글자만 추림 |
 
 아이콘은 [Lucide](https://lucide.dev)(ISC)입니다. BMW는 BMW AG의 상표이며 이 프로젝트는 BMW와 관련이 없습니다.

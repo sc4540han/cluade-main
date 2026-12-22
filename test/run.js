@@ -1,5 +1,6 @@
 // 실행: node test/run.js [이름]   (이름 생략 시 전부)
-const assert = require('assert'), C = require('../js/core.js');
+const assert = require('assert'), C = require('../js/core.js'); require('../js/traffic.js');
+const LOTS = { apt: [{ W: 48, H: 39, stallW: 2.1, aisle: 4.6, angle: 90 }, 85], mart: [{ W: 72, H: 52, stallW: 2.4, aisle: 4.6, angle: 60, rearIn: false, place: 'mart' }, 126], roof: [{ W: 46, H: 36, stallW: 2.3, aisle: 5.2, angle: 90, place: 'roof' }, 60], alley: [{ W: 42, H: 20, stallW: 2.2, aisle: 4.4, angle: 0, place: 'street' }, 20], mall: [{ W: 78, H: 54, stallW: 2.2, aisle: 5, angle: 90 }], small: [{ W: 36, H: 27, stallW: 2.3, aisle: 4, angle: 45 }, 21] };
 const run = (s, until, max = 3000) => { while (s.t < max && !until(s)) s.step(.05); };
 const T = {
   human() { const s = new C.Sim({ stallW: 2.5, aisle: 6 }); run(s, s => s.full); assert.equal(s.cars.size, 56); assert.equal(s.stats.hit, 0); },
@@ -19,6 +20,17 @@ const T = {
   flight() { const s = new C.Sim({ safety: false, seed: 3 }); let f = null; run(s, s => { if (s.ego && !s.ped && s.ego.i > 60) s.sendPed(); if (s.ped && s.ego && s.ped.left < s.ped.w2 * .6) s.ped.sp = 0; return s.fallen; }, 900); f = s.fallen; assert(f && Math.hypot(f.vx, f.vy) > .5); assert.equal(s.stats.people, 1); assert(!s.ped); run(s, s => !s.fallen, s.t + 20); assert(!s.fallen); run(s, s => s.ego, s.t + 20); assert(s.ego); },
   optimize() { const f = C.candidates({ W: 48, H: 39 }, 2.1).find(p => C.feasible(p, {}).ok); console.log('  최적', f); assert(f.n > 56); }
 };
+// 종류마다 모든 칸에 들어가고 나올 수 있는지, 다른 차와 사람이 함께 있어도 서로 겹치지 않는지
+for (const k in LOTS) {
+  T['lot-' + k] = () => { const [p, n] = LOTS[k], L = C.makeLayout(p), f = C.feasible(p, { rearIn: p.rearIn !== false }); console.log('  칸', L.stalls.length, '방향 전환', f.cusps); assert(f.ok); if (n) assert.equal(L.stalls.length, n); };
+  T['crowd-' + k] = () => {
+    const s = new C.Sim({ ...LOTS[k][0], people: 14, traffic: 4, fill: .65, seed: 2 }), seen = new Set(); let peds = 0;
+    while (s.t < 200) { s.step(.05); const W = s.world; peds = Math.max(peds, W.peds.length); for (const a of W.cars) { seen.add(a.id); for (const b of W.cars) assert(a === b || !C.overlap(a.b, b.b), '차끼리 겹침 ' + s.t); for (const o of s.known()) assert(!C.overlap(a.b, o), '세워 둔 것과 겹침 ' + s.t); } }
+    console.log('  다른 차', seen.size, '사람', peds, '주차', s.stats.parked, '접촉', s.stats.hit, '(사람', s.stats.people + ')', '정체로 뺀 차', s.world.jam); assert(seen.size >= 3 && peds >= 10); assert(s.stats.parked > 0); assert(s.stats.hit <= 1); assert(s.world.jam <= 2);
+  };
+}
+// 학습본이 사람과 다른 차로 붐비는 여섯 주차장을 모두 몰 수 있는지
+T['neural-lots'] = () => { const B = require('../js/brain.js'), S = {}; new Function('self', require('fs').readFileSync(__dirname + '/../assets/brain.js', 'utf8').replace(/ASSETS\.brain/g, 'self.ASSETS.brain'))(S); const T = { parked: 0, people: 0, hit: 0, off: 0 }; for (const k in LOTS) { const s = new C.Sim({ ...LOTS[k][0], people: 12, traffic: 3, crowd: true, fill: .65, seed: 9 }); s.driver = new B.Driver(Float64Array.from(S.ASSETS.brain.w)); while (s.t < 240) s.step(.05); for (const q in T) T[q] += s.stats[q]; } console.log('  ', JSON.stringify(T)); assert(T.parked >= 12); assert(T.people <= 3); assert(T.hit - T.people <= 1); assert(T.off <= 2); };
 let bad = 0;
 for (const k of process.argv[2] ? [process.argv[2]] : Object.keys(T)) { const t = Date.now(); try { T[k](); console.log('통과', k, Date.now() - t + 'ms'); } catch (e) { bad = 1; console.log('실패', k, e.message); } }
 process.exit(bad);

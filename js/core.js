@@ -6,7 +6,7 @@
   const KMAX = Math.tan(CAR.maxSteer) / CAR.wb;  // 제어기가 쓸 수 있는 최대 곡률
   const KPLAN = 1 / 4.0;                         // 계획용 최대 곡률(제어 여유를 남김)
   const RDRIVE = 4.5;                            // 통로 주행용 회전반경
-  const STALL_LEN = 5.0, DS = 0.1, END = 0.4;
+  const STALL_LEN = 5.0, PAR_LEN = 6.2, DS = 0.1, END = 0.4;
   const TAU = Math.PI * 2;
   const wrap = a => { a = (a + Math.PI) % TAU; return (a < 0 ? a + TAU : a) - Math.PI; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -14,32 +14,44 @@
   const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(TAU * r());
 
   // ---------- 주차장 배치 ----------
-  function makeLayout({ W, H, stallW, aisle }) {
-    const lane = Math.max(5, aisle), rows = [], aisles = [], stalls = [], pillars = [];
+  // angle: 칸이 통로와 이루는 각도(90 직각, 60·45 빗각, 0 평행). 통로는 모두 왼쪽에서 오른쪽으로 가는 일방통행이다.
+  // place: under(지하)만 기둥이 촘촘하고, 나머지는 가로등이 드문드문 선다
+  function makeLayout({ W, H, stallW, aisle, angle = 90, rearIn = true, place = 'under' }) {
+    const par = !angle, a = angle * Math.PI / 180, lane = Math.max(5, aisle), rows = [], aisles = [], stalls = [], pillars = [];
+    const depth = par ? stallW : STALL_LEN * Math.sin(a) + stallW * Math.cos(a), pitch = par ? PAR_LEN : stallW / Math.sin(a), ext = par ? PAR_LEN : STALL_LEN * Math.cos(a) + stallW * Math.sin(a);
     let y = 0;
-    const addRow = (yy, side, k) => rows.push({ y: yy, side, aisle: k }); // side: 통로가 있는 방향
-    while (H - y >= STALL_LEN + aisle - 1e-9) {
+    const addRow = (yy, side, k) => rows.push({ y: yy, side, aisle: k, depth }); // side: 통로가 있는 방향
+    while (H - y >= depth + aisle - 1e-9) {
       const k = aisles.length;
       addRow(y, 1, k);
-      aisles.push(y + STALL_LEN + aisle / 2);
-      y += STALL_LEN + aisle;
-      if (H - y >= STALL_LEN - 1e-9) { addRow(y, -1, k); y += STALL_LEN; } else break;
+      aisles.push(y + depth + aisle / 2);
+      y += depth + aisle;
+      if (H - y >= depth - 1e-9) { addRow(y, -1, k); y += depth; } else break;
     }
     const x0 = lane + END, usable = W - 2 * lane - 2 * END;
-    const n = Math.max(0, Math.floor(usable / stallW + 1e-9)), pad = (usable - n * stallW) / 2;
-    for (const r of rows) {
-      for (let i = 0; i < n; i++) stalls.push({ id: stalls.length, x: x0 + pad + (i + .5) * stallW, y: r.y + STALL_LEN / 2, w: stallW, side: r.side, aisle: r.aisle, row: rows.indexOf(r), col: i });
-      for (const px of [lane + .2, W - lane - .2]) pillars.push({ x: px, y: r.y + STALL_LEN / 2, th: 0, hl: .18, hw: .4, row: rows.indexOf(r) });
+    const n = usable < ext ? 0 : Math.floor((usable - ext) / pitch + 1 + 1e-9), pad = (usable - (n - 1) * pitch - ext) / 2;
+    rows.forEach((r, ri) => {
+      // out: 칸에서 통로로 나가는 방향. 빗각은 차 앞머리가 진행 방향(+x)으로 눕도록 주차 방향에 맞춰 뒤집는다
+      const out = r.side * (par ? Math.PI / 2 : rearIn ? a : Math.PI - a);
+      for (let i = 0; i < n; i++) stalls.push({ id: stalls.length, x: x0 + pad + ext / 2 + i * pitch, y: r.y + depth / 2, w: stallW, su: par ? PAR_LEN : stallW, sv: par ? stallW : STALL_LEN, out, par, side: r.side, aisle: r.aisle, row: ri, col: i });
+      for (const px of [lane + .2, W - lane - .2]) pillars.push({ x: px, y: r.y + depth / 2, th: 0, hl: .18, hw: Math.min(.4, depth / 2 - .3), row: ri });
+    });
+    // 등을 맞댄 두 줄 사이의 기둥: 차 뒤쪽 여유 안에 들어가며 실제 장애물로 계산한다
+    const every = place === 'under' ? 4 : 8;
+    for (let k = 1; k < rows.length; k++) if (rows[k].side > 0 && rows[k - 1].side < 0) {
+      if (angle === 90) { if (n > 3) for (let i = place === 'under' ? 3 : 4; i < n; i += every) pillars.push({ x: x0 + pad + i * stallW, y: rows[k].y, th: 0, hl: .26, hw: .19, row: -1 }); continue; }
+      const near = stalls.filter(t => t.row === k || t.row === k - 1).map(t => box(stallPose(t, rearIn), .12)), step = every * 2.1, x1 = W - x0;
+      for (let q = x0 + step * .6; q < x1 - 1; q += step) for (let d = 0; d < 3; d += .15) { const o = [q + d, q - d].map(x => ({ x, y: rows[k].y, th: 0, hl: .2, hw: .17, row: -1 })).find(o => o.x > x0 + .5 && o.x < x1 - .5 && !near.some(b => overlap(b, o))); if (o) { pillars.push(o); break; } }
     }
-    // 등을 맞댄 두 줄 사이의 기둥: 차 뒤쪽 여유(0.3 m) 안에 들어가며 실제 장애물로 계산한다
-    for (let k = 1; k < rows.length; k++) if (rows[k].side > 0 && rows[k - 1].side < 0 && n > 3) for (let i = 3; i < n; i += 4) pillars.push({ x: x0 + pad + i * stallW, y: rows[k].y, th: 0, hl: .26, hw: .19, row: -1 });
-    return { W, H, stallW, aisle, lane, rows, aisles, stalls, pillars, n, usedH: y, area: W * H };
+    return { W, H, stallW, aisle, angle, place, par, depth, pitch, lane, rows, aisles, stalls, pillars, n, usedH: y, area: W * H };
   }
+  // 칸 안의 좌표(옆으로 u, 통로 쪽으로 v)를 주차장 좌표로 바꾼다
+  function spot(s, u, v) { const c = Math.cos(s.out), n = Math.sin(s.out); return [s.x + c * v - n * u, s.y + n * v + c * u]; }
   // 칸 안의 최종 자세. rearIn: 후진주차(앞이 통로 쪽)
   function stallPose(s, rearIn) {
-    const out = s.side > 0 ? Math.PI / 2 : -Math.PI / 2, mid = (CAR.front - CAR.rear) / 2;
-    const th = rearIn ? out : -out;
-    return { x: s.x, y: s.y - Math.sin(th) * mid, th };
+    const mid = (CAR.front - CAR.rear) / 2; if (s.par) return { x: s.x - mid, y: s.y, th: 0 };
+    const th = rearIn ? s.out : wrap(s.out + Math.PI);
+    return { x: s.x - Math.cos(th) * mid, y: s.y - Math.sin(th) * mid, th };
   }
 
   // ---------- 충돌 검사(회전 사각형, 분리축) ----------
@@ -111,7 +123,7 @@
     for (const [k, l] of d.segs) if (l > 1e-4) p = sample(p, k, l, 1, out, tag);
     out.len = d.len; return out;
   }
-  const clearPath = (L, obs, path, m) => { for (let i = 0; i < path.length; i += 2) if (!free(L, obs, path[i], m)) return false; return !path.length || free(L, obs, path[path.length - 1], m); };
+  const clearPath = (L, obs, path, m) => { for (const q of path) if (!free(L, obs, q, m)) return false; return true; }; // 0.1 m마다 본다. 두 점씩 건너뛰면 그 사이에 모서리가 스칠 수 있다
 
   // ---------- Hybrid A*: 주차 칸에서 바깥으로 탐색 ----------
   // 차량 운동은 되돌릴 수 있으므로, 좁은 칸에서 시작하면 최종 자세가 정확히 맞는다.
@@ -140,6 +152,7 @@
           const path = [];
           if (inbound) { path.push(...s); for (const q of moves) sample(q.p, q.k, STEP, -q.dir, path, 'park'); }
           else { moves.reverse(); for (const q of moves) sample(q.up.p, q.k, STEP, q.dir, path, 'park'); path.push(...s); }
+          if (moves.length && !clearPath(L, obs, path.filter(q => q.tag === 'park' && Math.hypot(q.x - pose.x, q.y - pose.y) > .6), Math.min(m, .04))) continue; // 탐색은 0.23 m 간격이라 완성된 경로를 촘촘히 다시 본다
           return { path, anchor: a, nodes: n, explored };
         }
       }
@@ -219,7 +232,7 @@
     const list = [], mid = L.n >> 1; let cusps = 0, len = 0;
     for (const c of new Set([mid, 0, L.n - 1])) for (const k of new Set([0, L.rows.length - 1])) list.push(L.stalls[k * L.n + c]);
     for (const s of list) {
-      const obs = L.stalls.filter(t => t !== s && Math.abs(t.x - s.x) < 60).map(t => box(stallPose(t, true))).concat(L.pillars);
+      const obs = L.stalls.filter(t => t !== s && Math.abs(t.x - s.x) < 60).map(t => box(stallPose(t, L.angle === 90 || opt.rearIn !== false))).concat(L.pillars);
       const a = planIn(L, obs, s, opt); if (!a || a.cusps > (opt.maxCusps || 9)) return { ok: false, L, stall: s };
       const b = planOut(L, obs, s, stallPose(s, opt.rearIn !== false), opt); if (!b) return { ok: false, L, stall: s };
       cusps = Math.max(cusps, a.cusps); len += a.len / list.length;
@@ -229,8 +242,8 @@
 
   // 최적 배치 탐색: 수용 대수가 많은 순, 같으면 여유가 큰 순으로 검사해 처음 통과한 배치를 고른다
   function candidates(site, minW) {
-    const out = [];
-    for (let w = Math.round(minW * 20); w <= 52; w++) for (let a = 36; a <= 70; a += 2) { const p = { ...site, stallW: w / 20, aisle: a / 10 }; out.push({ ...p, n: makeLayout(p).stalls.length }); }
+    const out = [], lo = site.angle === 90 || site.angle == null ? 36 : 30;
+    for (let w = Math.round(minW * 20); w <= 52; w++) for (let a = lo; a <= 70; a += 2) { const p = { ...site, stallW: w / 20, aisle: a / 10 }; out.push({ ...p, n: makeLayout(p).stalls.length }); }
     return out.sort((x, y) => y.n - x.n || (y.stallW * 3 + y.aisle) - (x.stallW * 3 + x.aisle));
   }
 
@@ -252,29 +265,42 @@
     return Math.hypot(Math.max(0, Math.abs(px * c + py * s) - b.hl), Math.max(0, Math.abs(-px * s + py * c) - b.hw));
   }
 
+  // 속도 계획: 곡률·주차 구간 제한 후 뒤에서부터 감속 한계 적용
+  function profile(P, vd = 2.8) {
+    for (let i = P.length - 1; i >= 0; i--) {
+      const q = P[i], n = P[i + 1]; q.v = q.tag === 'park' ? .9 : Math.abs(q.k) > .05 ? 1.7 : vd;
+      const stop = !n || n.dir !== q.dir; q.end = stop;
+      q.v = stop ? 0 : Math.min(q.v, Math.sqrt(n.v * n.v + 2 * .8 * DS));
+    }
+    return P;
+  }
+
   class Sim {
-    constructor(params) { this.p = { W: 48, H: 39, stallW: 2.1, aisle: 4.6, fill: .7, rearIn: true, margin: .07, noise: 1, localize: true, safety: true, strategy: 'near', auto: true, seed: 7, ...params }; this.reset(); }
+    constructor(params) { this.p = { W: 48, H: 39, stallW: 2.1, aisle: 4.6, fill: .7, rearIn: true, margin: .07, noise: 1, localize: true, safety: true, strategy: 'near', auto: true, seed: 7, angle: 90, place: 'under', people: 0, traffic: 0, ...params }; this.reset(); }
+    get ped() { return this.world.peds.find(m => m.cross) || null; }
     reset() {
       this.r = rng(this.p.seed); this.L = makeLayout(this.p); this.t = 0;
-      this.cars = new Map(); this.carts = new Map(); this.ped = null; this.fallen = null; this.falls = 0; this.ego = null; this.log = []; this.want = null; this.wait = .5; this.full = false;
+      this.cars = new Map(); this.carts = new Map(); this.fallen = null; this.falls = 0; this.ego = null; this.log = []; this.want = null; this.wait = .5; this.full = false;
       this.stats = { parked: 0, left: 0, hit: 0, people: 0, off: 0, stops: 0, time: 0, len: 0, cusps: 0, err: 0 };
       const ids = this.L.stalls.map(s => s.id);
       for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
       for (const id of ids.slice(0, Math.round(ids.length * this.p.fill))) this.addCar(id);
       this.tags = this.L.pillars.map(p => [p.x, p.y]);
       for (let x = 6; x < this.L.W - 3; x += 8) this.tags.push([x, 0], [x, this.L.H]);
-      for (const r of this.L.rows) for (let x = this.L.lane + 6; x < this.L.W - this.L.lane; x += 7) this.tags.push([x, r.y + STALL_LEN / 2]);
+      for (const r of this.L.rows) for (let x = this.L.lane + 6; x < this.L.W - this.L.lane; x += 7) this.tags.push([x, r.y + r.depth / 2]);
       for (let y = 5; y < this.L.H; y += 8) this.tags.push([0, y], [this.L.W, y]);
+      this.world = new api.World(this);
     }
     say(tag, text) { this.log.unshift({ t: this.t, tag, text }); if (this.log.length > 40) this.log.pop(); }
-    addCar(id) { this.cars.set(id, { pose: parkedBox(this.L.stalls[id], this.p.rearIn, this.r), hue: Math.floor(this.r() * 6) }); }
+    addCar(id) { this.cars.set(id, { pose: parkedBox(this.L.stalls[id], this.p.rearIn, this.r), hue: Math.floor(this.r() * 6), look: Math.floor(this.r() * 1e4) }); }
     known() { const o = this.L.pillars.slice(); for (const c of this.cars.values()) o.push(box(c.pose)); for (const c of this.carts.values()) if (c.seen) o.push(c.b); return o; }
-    actual() { const o = this.L.pillars.slice(); for (const c of this.cars.values()) o.push(box(c.pose)); for (const c of this.carts.values()) o.push(c.b); return o; }
+    actual() { const o = this.L.pillars.slice(); for (const c of this.cars.values()) o.push(box(c.pose)); for (const c of this.carts.values()) o.push(c.b); for (const a of this.world.cars) o.push(a.b); return o; }
+    plannable(me) { return this.known().concat(this.world.reserved(me)); } // 다른 차가 가고 있는 칸은 이미 찬 것으로 본다
     wake() { this.full = false; if (!this.ego) this.wait = .3; }
     toggleCart(id) { this.wake(); if (this.carts.delete(id)) return; const s = this.L.stalls[id]; if (!this.cars.has(id) && !(this.ego && this.ego.stall === s && this.ego.stage === 'park')) this.carts.set(id, { b: { x: s.x, y: s.y, th: .3, hl: .5, hw: .32 }, seen: false }); }
     // 판단: 후보 칸을 비용순으로 정렬하고 실제로 경로가 나오는 첫 칸을 고른다
     choose(from) {
-      const L = this.L, occ = s => this.cars.has(s.id) || (this.carts.get(s.id) || {}).seen, obs = this.known();
+      const L = this.L, occ = s => this.cars.has(s.id) || (this.carts.get(s.id) || {}).seen || this.world.busy(s, this.ego), obs = this.plannable(this.ego);
       let c = L.stalls.filter(s => !occ(s));
       if (from) c = c.filter(s => s.x > from.x - 1 || Math.abs(from.y - L.aisles[s.aisle]) > L.aisle / 2);
       const nb = s => [-1, 1].reduce((n, d) => { const t = L.stalls[s.id + d]; return n + (t && t.row === s.row && this.cars.has(t.id) ? 1 : 0); }, 0);
@@ -290,54 +316,47 @@
       return null;
     }
     spawn() {
-      const ch = this.choose(null); if (!ch) return false;
-      const p = entryPose(this.L), r = this.r;
+      const p = entryPose(this.L), r = this.r; if (!this.world.clear(p)) return null; const ch = this.choose(null); if (!ch) return false;
       this.ego = this.makeEgo(p, 'in', ch.stall); this.follow(ch.plan);
       this.ego.est = { x: p.x + gauss(r) * .05, y: p.y + gauss(r) * .05, th: p.th + gauss(r) * .01 };
       this.say('판단', `${this.name(ch.stall)} 선택, 경로 ${ch.plan.len.toFixed(0)} m, 탐색 노드 ${ch.plan.nodes.toLocaleString()}개`);
       return true;
     }
     name(s) { return `${String.fromCharCode(65 + s.row)}${s.col + 1}번 칸`; }
-    makeEgo(p, mode, stall) { return { ...p, est: { ...p }, P: [[.0025, 0, 0], [0, .0025, 0], [0, 0, .0001]], v: 0, steer: 0, mode, stall, t0: this.t, stage: 'drive', brake: false, hold: 0, bias: [gauss(this.r) * .01, gauss(this.r) * .01], hits: [], odd: [], maxErr: 0, trail: [], tick: 0 }; }
+    makeEgo(p, mode, stall) { return { ...p, est: { ...p }, P: [[.0025, 0, 0], [0, .0025, 0], [0, 0, .0001]], v: 0, steer: 0, mode, stall, t0: this.t, stage: 'drive', brake: false, hold: 0, gate: Infinity, c: 0, B: [], things: [], bias: [gauss(this.r) * .01, gauss(this.r) * .01], hits: [], odd: [], maxErr: 0, trail: [], tick: 0 }; }
     depart(id) {
       if (this.ego) return false; const c = this.cars.get(id); if (!c) return false;
       const s = this.L.stalls[id]; this.cars.delete(id);
-      const plan = planOut(this.L, this.known(), s, c.pose, this.p);
+      const plan = planOut(this.L, this.plannable(null), s, c.pose, this.p);
       if (!plan) { this.cars.set(id, c); this.say('판단', `${this.name(s)}에서 나올 경로가 없습니다`); return false; }
-      this.ego = this.makeEgo(c.pose, 'out', s); this.ego.hue = c.hue; this.follow(plan); this.say('판단', `${this.name(s)} 출차, 경로 ${plan.len.toFixed(0)} m`); return true;
+      this.ego = this.makeEgo(c.pose, 'out', s); this.ego.hue = c.hue; this.ego.gate = 0; this.follow(plan); this.say('판단', `${this.name(s)} 출차, 경로 ${plan.len.toFixed(0)} m`); return true;
     }
     follow(plan) {
-      const e = this.ego, P = plan.path; e.plan = plan; e.i = 0;
-      // 속도 계획: 곡률·주차 구간 제한 후 뒤에서부터 감속 한계 적용
-      for (let i = P.length - 1; i >= 0; i--) {
-        const q = P[i], n = P[i + 1]; q.v = q.tag === 'park' ? .9 : Math.abs(q.k) > .05 ? 1.7 : 2.8;
-        const stop = !n || n.dir !== q.dir; q.end = stop;
-        q.v = stop ? 0 : Math.min(q.v, Math.sqrt(n.v * n.v + 2 * .8 * DS));
-      }
+      const e = this.ego; profile(plan.path); e.plan = plan; e.i = 0; e.c = 0; e.B = []; e.atomic = false;
     }
-    sendPed() {
+    sendPed() { // 진로 앞을 가로질러 건너는 사람. 차를 보지 않는다
       const e = this.ego; if (!e || this.ped || this.fallen) return false;
       const P = e.plan.path, q = P[Math.min(P.length - 1, e.i + 75)];
       if (!q || P[e.i].tag !== 'drive' || q.tag !== 'drive' || q.y > this.L.H - 1) return false;
       const sg = this.driver && this.r() < .5 ? -1 : 1, nx = -Math.sin(q.th) * sg, ny = Math.cos(q.th) * sg, w = this.L.aisle / 2 - .3;
-      this.ped = { x: q.x - nx * w, y: q.y - ny * w, nx, ny, left: 2 * w, w2: 2 * w, sp: this.driver ? .8 + this.r() * .8 : 1.2 }; e.sent = { ...this.ped, at: e.i, stop: -1, hold: 0 }; this.say('인지', '보행자가 통로에 들어섰습니다'); return true;
+      this.world.cross(q.x - nx * w, q.y - ny * w, nx, ny, 2 * w, this.driver ? .8 + this.r() * .8 : 1.2); this.say('인지', '보행자가 통로에 들어섰습니다'); return true;
     }
-    watch(dt) { // 지도에 없는 라이다 점을 묶어 사람의 위치와 속도를 추적한다
-      const e = this.ego, pts = e.odd.filter(([x, y]) => ![...this.carts.values()].some(c => distBox(x, y, c.b) < .4)), old = e.seen; if (pts.length < 2) { e.seen = old && old.miss < 4 ? { ...old, x: old.x + old.vx * dt, y: old.y + old.vy * dt, miss: old.miss + 1 } : null; return; }
-      let a = pts[0], bd = Infinity; for (const q of pts) { const d = (q[0] - e.est.x) ** 2 + (q[1] - e.est.y) ** 2; if (d < bd) { bd = d; a = q; } } const g = pts.filter(q => Math.hypot(q[0] - a[0], q[1] - a[1]) < .8), x = g.reduce((s, q) => s + q[0], 0) / g.length, y = g.reduce((s, q) => s + q[1], 0) / g.length;
-      if (!old || Math.hypot(x - old.x, y - old.y) > 1) { e.seen = { x, y, vx: 0, vy: 0, miss: 0 }; return; } const px = old.x + old.vx * dt, py = old.y + old.vy * dt, k = .12 / dt; e.seen = { x: px + .6 * (x - px), y: py + .6 * (y - py), vx: old.vx + k * (x - px), vy: old.vy + k * (y - py), miss: 0 };
+    track(hits, dt) { // 라이다에 잡힌 움직이는 물체의 위치와 속도. 물체 구분은 됐다고 보고 측정 잡음만 섞는다
+      const e = this.ego, r = this.r, n = this.p.noise, T = e.tracks || (e.tracks = new Map());
+      for (const [o, k] of hits) { const w = o.who; let t = T.get(w); const x = w.x + (r() - .5) * .12 * n, y = w.y + (r() - .5) * .12 * n; if (!t) T.set(w, t = { x, y, vx: 0, vy: 0, car: !!w.path, w }); else { t.x += .7 * (x - t.x); t.y += .7 * (y - t.y); } t.vx += .5 * (w.vx + (r() - .5) * .25 * n - t.vx); t.vy += .5 * (w.vy + (r() - .5) * .25 * n - t.vy); t.th = w.th; t.miss = 0; t.hit = k; }
+      for (const [w, t] of T) if (!hits.has(w.o)) { t.x += t.vx * dt; t.y += t.vy * dt; if (++t.miss > 4) T.delete(w); }
+      e.things = [...T.values()];
     }
-    pedBox() { return this.ped && { x: this.ped.x, y: this.ped.y, th: 0, hl: .25, hw: .25 }; }
     sense() { // 라이다: 실제 장애물에 광선을 쏘고, 지도에 없는 점을 골라낸다
-      const e = this.ego, ox = e.x + Math.cos(e.th) * 1.3, oy = e.y + Math.sin(e.th) * 1.3, obs = this.actual(); const pb = this.pedBox(); if (pb) obs.push(pb);
-      const near = obs.filter(o => Math.hypot(o.x - ox, o.y - oy) < RANGE + 3), known = this.known(); e.hits = []; e.odd = [];
+      const e = this.ego, ox = e.x + Math.cos(e.th) * 1.3, oy = e.y + Math.sin(e.th) * 1.3, obs = this.actual().concat(this.world.pedBoxes()), close = o => Math.hypot(o.x - ox, o.y - oy) < RANGE + 3, near = obs.filter(close), known = this.known().filter(close), got = new Map(); e.hits = []; e.odd = [];
       for (let i = 0; i < RAYS; i++) {
-        const a = e.th + i / RAYS * TAU, dx = Math.cos(a), dy = Math.sin(a); let d = Infinity;
-        for (const o of near) { const t = rayBox(ox, oy, dx, dy, o); if (t < d) d = t; }
+        const a = e.th + i / RAYS * TAU, dx = Math.cos(a), dy = Math.sin(a); let d = Infinity, at = null;
+        for (const o of near) { const t = rayBox(ox, oy, dx, dy, o); if (t < d) { d = t; at = o; } }
         if (d > RANGE) { e.hits.push([ox + dx * RANGE, oy + dy * RANGE, 0]); continue; }
         d += gauss(this.r) * .02 * this.p.noise; const x = ox + dx * d, y = oy + dy * d, odd = known.every(k => distBox(x, y, k) > .2);
-        e.hits.push([x, y, odd ? 2 : 1]); if (odd) e.odd.push([x, y]);
+        e.hits.push([x, y, odd ? 2 : 1]); if (odd) e.odd.push([x, y]); if (at.who) got.set(at, (got.get(at) || 0) + 1);
       }
+      this.track(got, .1);
       for (const [id, c] of this.carts) if (!c.seen && e.odd.filter(([x, y]) => distBox(x, y, c.b) < .15).length >= 2) {
         c.seen = true; this.say('인지', `${this.name(this.L.stalls[id])}에서 지도에 없는 물체 발견`);
         const cur = e.plan.path.slice(e.i);
@@ -378,7 +397,7 @@
     }
     control(dt) {
       if (this.driver) { // 신경망이 핸들과 페달을 모두 맡는다
-        const e = this.ego; if (this.driver.drive(e, dt, e.seen)) { e.stage = 'done'; e.done = this.t; } else if (Math.abs(e.lat) > 1.1 || Math.abs(e.he) > 1 || e.past > .9) this.fail('off', '신경망이 경로를 벗어났습니다'); else if (Math.abs(e.v) > .03 || e.seen) e.idle = 0; else if ((e.idle = (e.idle || 0) + dt) > 9) this.fail('off', '신경망이 멈춰 선 채 움직이지 않습니다'); return;
+        const e = this.ego; if (this.driver.drive(e, dt, e.things || [])) { e.stage = 'done'; e.done = this.t; } else if (Math.abs(e.lat) > 1.1 || Math.abs(e.he) > 1 || e.past > .9) this.fail('off', '신경망이 경로를 벗어났습니다'); else if (Math.abs(e.v) > .03 || (e.gate - e.i) * DS < .9) e.idle = 0; else if ((e.idle = (e.idle || 0) + dt * (e.seen && e.seen.near ? .3 : 1)) > 9) this.fail('off', '신경망이 멈춰 선 채 움직이지 않습니다'); return;
       }
       const e = this.ego, P = e.plan.path, s = e.est;
       let best = e.i, bd = Infinity;
@@ -397,52 +416,59 @@
       e.steer += clamp(ds, -1.2 * dt, 1.2 * dt);
       let v = Math.max(q.v, q.end ? .08 : .12); v = Math.min(v, Math.max(.12, Math.sqrt(1.6 * this.remain())));
       v *= clamp(1.25 - Math.abs(ds) / .25, 0, 1); // 조향이 따라올 때까지 감속
+      if (e.gate < Infinity) v = Math.min(v, Math.sqrt(1.6 * Math.max(0, (e.gate - e.i) * DS - .15))); // 관제가 허락한 곳까지만
       if (e.brake) v = 0;
       const goal = v * q.dir, dv = goal - e.v, lim = (Math.abs(goal) < Math.abs(e.v) ? 3 : 1.2) * dt; e.v += clamp(dv, -lim, lim);
     }
     remain() { const e = this.ego, P = e.plan.path; let i = e.i; while (!P[i].end && i - e.i < 80) i++; return Math.hypot(P[i].x - e.est.x, P[i].y - e.est.y); }
     guard() { // 안전 감시: 계획과 독립적으로, 지도에 없는 점이 앞으로 지나갈 자리에 있으면 정지
       const e = this.ego, P = e.plan.path, was = e.brake; e.brake = false; if (!this.p.safety) return;
-      const look = Math.ceil((e.v * e.v / 6 + 1.6 + (e.seen ? Math.abs(e.v) * 1.2 : 0)) / DS);
-      out: for (let i = e.i; i < Math.min(P.length, e.i + look); i += 3) { const b = box(P[i], .35), m = e.seen; for (const [x, y] of e.odd) if (distBox(x, y, b) <= 0) { e.brake = true; break out; } if (m) for (const t of [.6, 1.2, 1.8]) if (distBox(m.x + m.vx * t, m.y + m.vy * t, b) <= 0) { e.brake = true; break out; } // 걸어오는 사람은 1.8초 뒤 자리까지 본다
+      const T = e.things || [], move = T.some(m => Math.hypot(m.vx, m.vy) > .3), look = Math.ceil((e.v * e.v / 6 + 1.6 + (move ? Math.abs(e.v) * 1.2 : 0)) / DS); e.seen = null;
+      const lost = e.odd.filter(([x, y]) => !T.some(m => m.car ? distBox(x, y, m.w.b) < .3 : Math.hypot(m.x - x, m.y - y) < .7)); // 정체를 모르는 점은 넉넉히, 서 있는 사람은 조금 좁게 피한다
+      out: for (let i = e.i; i < Math.min(P.length, e.i + look); i += 3) {
+        const b = box(P[i], .35), a = box(P[i]); for (const [x, y] of lost) if (distBox(x, y, b) <= 0) { e.brake = true; break out; }
+        for (const m of T) if (m.car) { if (overlap(m.w.b, box(P[i], .2))) { e.brake = true; break out; } } else if (Math.hypot(m.vx, m.vy) < .3) { if (distBox(m.x, m.y, a) < .36) { e.brake = true; break out; } } else for (const t of [0, .6, 1.2, 1.8]) if (distBox(m.x + m.vx * t, m.y + m.vy * t, a) < .5) { e.brake = true; break out; } // 걸어오는 사람은 1.8초 뒤 자리까지 본다
         if (P[i].end) break; }
+      if (e.brake) e.seen = T.reduce((a, m) => !a || Math.hypot(m.x - e.x, m.y - e.y) < Math.hypot(a.x - e.x, a.y - e.y) ? m : a, null);
       if (e.brake && !was) { this.stats.stops++; this.say('안전', '예상 밖 물체 감지, 비상 정지'); }
       if (!e.brake && was) this.say('안전', '진로가 비어 주행 재개');
       e.hold = e.brake ? e.hold + .1 : 0;
-      if (e.hold > 12) { e.hold = 0; this.replan(); }
+      if (e.hold > 12) { e.hold = 0; if (!e.seen) this.replan(); }
     }
     step(dt) {
       this.t += dt;
-      const m = this.ped;
-      if (m) { const nx = m.x + m.nx * m.sp * dt, ny = m.y + m.ny * m.sp * dt; if (!this.ego || distBox(nx, ny, box(this.ego)) > .6 || Math.abs(this.ego.v) > .3) { m.x = nx; m.y = ny; m.left -= m.sp * dt; m.stuck = 0; } else if ((m.stuck = (m.stuck || 0) + dt) > 1.5) { m.stuck = 0; m.nx = -m.nx; m.ny = -m.ny; m.left = m.w2 - m.left; } if (m.left <= 0) this.ped = null; }
+      this.world.step(dt);
       const e = this.ego;
-      if (!e) { if (this.p.auto && (this.wait -= dt) <= 0) { this.wait = 1; if (!this.spawn()) { this.wait = Infinity; this.full = true; this.say('판단', this.cars.size + this.carts.size >= this.L.stalls.length ? '만차입니다' : '빈칸은 있지만 들어갈 수 있는 경로가 없습니다'); } } return; }
+      if (!e) { if (this.p.auto && (this.wait -= dt) <= 0) { this.wait = 1; if (this.spawn() === false) { this.wait = this.p.traffic ? 6 : Infinity; this.full = true; this.say('판단', this.cars.size + this.carts.size >= this.L.stalls.length ? '만차입니다' : '빈칸은 있지만 들어갈 수 있는 경로가 없습니다'); } } return; }
       if (e.stage === 'done' || e.stage === 'stuck' || e.stage === 'hit') { if (e.stage === 'hit' && Math.abs(e.v) > 0) { // 부딪친 뒤 미끄러지며 선다
           const was = { x: e.x, y: e.y, th: e.th }; e.v -= Math.sign(e.v) * Math.min(Math.abs(e.v), 5 * dt); const w = e.v * Math.tan(e.steer) / CAR.wb; e.x += e.v * dt * Math.cos(e.th); e.y += e.v * dt * Math.sin(e.th); e.th = wrap(e.th + w * dt); const b = box(e); if (!inside(this.L, b) || this.actual().some(o => overlap(b, o))) { Object.assign(e, was); e.v = 0; } e.est = { x: e.x, y: e.y, th: e.th };
         }
         if (this.t - e.done > (e.stage === 'done' ? .6 : e.kind === 'person' ? 6 : this.driver ? 1.6 : 2.5)) this.settle(); return; }
       e.tick++; this.locate(dt);
-      if (e.tick % 2 === 1) { this.sense(); if (e.stage === 'stuck') return; this.watch(2 * dt); if (!this.driver) this.guard(); }
+      if (e.tick % 2 === 1) { this.sense(); if (e.stage === 'stuck') return; if (!this.driver) this.guard(); }
       if (this.p.crowd && this.driver && !this.ped && !this.fallen && e.mode !== 'leave') { if (e.next == null) e.next = this.r() < .75 ? Math.floor(30 + this.r() * Math.max(1, e.plan.path.length - 190)) : Infinity; if (e.i >= e.next && this.sendPed()) e.next = Infinity; }
       this.control(dt); if (e.stage === 'done' || e.stage === 'hit') return;
       const w = e.v * Math.tan(e.steer) / CAR.wb, th = e.th + w * dt / 2; e.x += e.v * dt * Math.cos(th); e.y += e.v * dt * Math.sin(th); e.th = wrap(e.th + w * dt);
       if (e.tick % 4 === 0) e.trail.push([e.x, e.y]);
-      const b = box(e), pb = this.pedBox();
-      if (pb && overlap(b, pb)) { const m = this.ped; this.fallen = { n: ++this.falls, t: this.t, x: m.x, y: m.y, nx: m.nx, ny: m.ny, vx: e.v * Math.cos(e.th), vy: e.v * Math.sin(e.th), sp: m.sp }; this.ped = null; this.stats.people++; this.fail('person', `보행자를 쳤습니다. 부딪친 속도 ${(Math.abs(e.v) * 3.6).toFixed(1)} km/h`); return; }
+      const b = box(e); if (e.tick % 10 === 0) (e.past_ = e.past_ || []).push(e.i);
+      const pb = this.world.pedBoxes().find(o => overlap(b, o));
+      if (pb && Math.abs(e.v) < .15) { const m = pb.who, d = Math.hypot(m.x - b.x, m.y - b.y) || 1; m.x += (m.x - b.x) / d * .1; m.y += (m.y - b.y) / d * .1; } // 서 있는 차에는 부딪치지 않고 비켜선다
+      else if (pb) { const m = pb.who; this.fallen = { who: m, n: ++this.falls, t: this.t, x: m.x, y: m.y, nx: m.nx, ny: m.ny, vx: e.v * Math.cos(e.th), vy: e.v * Math.sin(e.th), sp: m.sp }; this.world.peds = this.world.peds.filter(q => q !== m); this.stats.people++; this.fail('person', `보행자를 쳤습니다. 부딪친 속도 ${(Math.abs(e.v) * 3.6).toFixed(1)} km/h`); return; }
       if (this.actual().some(o => overlap(b, o)) || !inside(this.L, b)) { e.v = 0; this.fail('crash', '접촉 발생, 차량 정지'); }
     }
-    fail(kind, text) { const e = this.ego; e.stage = 'hit'; e.kind = kind; e.done = this.t; this.stats[kind === 'off' ? 'off' : 'hit']++; this.say('안전', text); if (this.onFail) this.onFail(kind, e, e.sent && this.t - e.t0 < 1e4 ? e.sent : null); }
+    fail(kind, text) { const e = this.ego; e.stage = 'hit'; e.kind = kind; e.done = this.t; this.stats[kind === 'off' ? 'off' : 'hit']++; this.say('안전', text); const f = this.fallen, h = e.past_ || [], T = 2.5; // 사고 2.5초 전부터 다시 풀어 볼 수 있게 남긴다
+      if (this.onFail) this.onFail(kind, e, kind === 'person' && f ? { x: f.x - f.nx * f.sp * T, y: f.y - f.ny * f.sp * T, nx: f.nx, ny: f.ny, w2: f.sp * T + 2, sp: f.sp, at: h[Math.max(0, h.length - 5)] || 0 } : null); }
     settle() {
-      const e = this.ego, S = this.stats; this.ego = null; this.fallen = null; this.wait = .6; this.full = false;
-      if (e.stage !== 'done') { this.say('안전', '문제 차량을 견인했습니다'); if (e.mode === 'in') this.ped = null; return; }
+      const e = this.ego, S = this.stats, f = this.fallen; this.ego = null; this.fallen = null; this.wait = .6; if (f) this.world.resume(f); this.full = false;
+      if (e.stage !== 'done') { this.say('안전', '문제 차량을 견인했습니다'); return; }
       if (e.mode === 'in') {
-        const g = stallPose(e.stall, this.p.rearIn), t = this.t - e.t0; const err = Math.abs(e.x - g.x);
-        this.cars.set(e.stall.id, { pose: { x: e.x, y: e.y, th: e.th }, hue: 6 });
+        const g = stallPose(e.stall, this.p.rearIn), t = this.t - e.t0; const err = Math.abs(-(e.x - g.x) * Math.sin(g.th) + (e.y - g.y) * Math.cos(g.th));
+        this.cars.set(e.stall.id, { pose: { x: e.x, y: e.y, th: e.th }, hue: 6, look: 0 });
         S.parked++; S.time += t; S.len += e.plan.len; S.cusps += e.plan.cusps; S.err += err; S.last = { t, err, cusps: e.plan.cusps };
         this.say('제어', `${this.name(e.stall)} 주차 완료, ${t.toFixed(0)}초, 좌우 오차 ${(err * 100).toFixed(1)} cm`);
       } else if (e.mode === 'out') { S.left++; this.say('제어', '출차 완료'); }
     }
   }
-  const api = { DS, KMAX, inside, distBox, rng, gauss, clamp, parkedBox, CAR, STALL_LEN, RANGE, makeLayout, stallPose, box, corners, overlap, planIn, planOut, feasible, candidates, dubinsPath, move, Sim, wrap, src: boot.toString() };
+  const api = { profile, spot, planLeave, entryPose, PAR_LEN, World: null, DS, KMAX, inside, distBox, rng, gauss, clamp, parkedBox, CAR, STALL_LEN, RANGE, makeLayout, stallPose, box, corners, overlap, planIn, planOut, feasible, candidates, dubinsPath, move, Sim, wrap, src: boot.toString() };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);
