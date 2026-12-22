@@ -350,8 +350,10 @@
       const th = s.th + w * dt / 2, ax = -v * dt * Math.sin(th), ay = v * dt * Math.cos(th);
       s.x += v * dt * Math.cos(th); s.y += v * dt * Math.sin(th); s.th = wrap(s.th + w * dt);
       const F = [[1, 0, ax], [0, 1, ay], [0, 0, 1]], mul = (A, B) => A.map(a => B[0].map((_, j) => a.reduce((q, x, k) => q + x * B[k][j], 0))), T = A => A[0].map((_, j) => A.map(a => a[j]));
-      let Q = mul(mul(F, P), T(F)); Q[0][0] += 1e-5; Q[1][1] += 1e-5; Q[2][2] += 3e-6; e.used = [];
-      if (this.p.localize && e.tick % 2 === 0) {
+      let Q = mul(mul(F, P), T(F)); Q[0][0] += 1e-5; Q[1][1] += 1e-5; Q[2][2] += 3e-6;
+      if (!this.p.localize) e.used = [];
+      else if (e.tick % 2 === 0) {
+        e.used = [];
         const near = this.tags.map(m => [m, Math.hypot(m[0] - e.x, m[1] - e.y)]).filter(a => a[1] < 16 && a[1] > .8).sort((a, b) => a[1] - b[1]).slice(0, 6);
         for (const [m, d] of near) {
           e.used.push(m);
