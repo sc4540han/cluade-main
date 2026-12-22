@@ -7,7 +7,7 @@ const ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); retur
 // 원본 (x 폭, y 높이, z 길이) → 엔진 (x 전방, y 높이, z 폭), 뒤차축 원점. 넓은 콘셉트카를 승용차 비율로 조정
 const Zr = -1.314, Zf = 1.487, KX = 2.6 / (Zf - Zr);
 const shape = kind => ([x, y, z]) => {
-  let Y = y * 1.03 + (y > .72 ? (kind === 'hatch' ? 1.02 : .5) * (y - .72) * ss(.72, .92, y) : 0);
+  let Y = y * 1.03 + (y > .72 ? (kind === 'hatch' ? 1.02 : .66) * (y - .72) * ss(.72, .92, y) : 0);
   if (kind === 'hatch') { const line = 1.14 - .22 * ss(-.43, -1.65, z), w = ss(.62, .95, y) * ss(-.2, -.7, z); Y += (1.13 - line) * 1.35 * w; }
   const X = z < Zr ? (z - Zr) * 1.2 : z > Zf ? 2.6 + (z - Zf) * .94 : (z - Zr) * KX;
   return [X, Y, -x * .8];
@@ -20,7 +20,7 @@ const vis = (n, wheel) => {
   const m = n.getMesh(), W = n.getWorldMatrix();
   if (m) for (const p of m.listPrimitives()) {
     const a = p.getAttribute('POSITION').getArray(), b = p.getAttribute('NORMAL').getArray(), P = [], N = [], ix = p.getIndices().getArray();
-    const k = nm === 'BodyRoofPanel' ? 'roof' : BUCKET[p.getMaterial()?.getName()] || (/Interior/.test(nm) ? 'cabin' : 'dark');
+    const k = nm === 'BodyRoofPanel' ? 'roof' : nm === 'BodyHoodTopgrill' ? 'paint' : BUCKET[p.getMaterial()?.getName()] || (/Interior/.test(nm) ? 'cabin' : 'dark');
     for (let i = 0; i < a.length; i += 3) { P.push(...[0, 1, 2].map(r => W[r] * a[i] + W[4 + r] * a[i + 1] + W[8 + r] * a[i + 2] + W[12 + r])); N.push(...[0, 1, 2].map(r => W[r] * b[i] + W[4 + r] * b[i + 1] + W[8 + r] * b[i + 2])); }
     add(wheel ? (wheels[wheel] ||= {}) : body, k, P, N, ix);
   }

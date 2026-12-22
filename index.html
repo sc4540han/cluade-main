@@ -1,72 +1,66 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>자율주차 시뮬레이터</title>
-<meta name="claude:search" content="자율주행차가 좁은 고밀도 주차장에서 스스로 빈칸을 고르고 주차하는 과정을 보여 주는 3D 시뮬레이터. 실사 재질의 지하주차장 단면 속을 주홍색 차가 움직인다. 칸 폭과 통로 폭을 바꿔 수용 대수를 비교하고, 보행자나 상자를 넣어 인지·위치추정·판단·제어·안전 동작을 관찰한다. Autonomous valet parking 3D simulator, Hybrid A*, EKF, LiDAR.">
+<meta name="claude:search" content="자율주행차가 좁은 고밀도 주차장에서 스스로 빈칸을 고르고 주차하는 과정을 보여 주는 3D 시뮬레이터. 어두운 관제 화면이 네 개로 나뉘어 등각, 평면, 운전자, 반대 방향에서 흰색 자율주행차를 보여 준다. 칸 폭과 통로 폭을 바꿔 수용 대수를 비교하고, 보행자나 상자를 넣어 인지·위치추정·판단·제어·안전 동작을 관찰한다. Autonomous valet parking 3D simulator, Hybrid A*, EKF, LiDAR.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#d3d6d3,#121616);--sheet:light-dark(#eceeeb,#1a1f1f);--ink:light-dark(#171b1b,#eef1ef);--mute:light-dark(#535b5a,#a2adaa);--line:light-dark(#171b1b38,#eef1ef30);--hot:light-dark(#c92f0f,#ff6a45)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#0b1114;--card:#1a2428;--soft:#24313600;--ink:#f1f5f5;--mute:#a7b4b7;--line:#3a474c;--hot:#ff8a4c;--cyan:#58c7ee;--red:#e8492e}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--sheet);color:var(--ink);font:400 16px/1.6 "IBM Plex Sans KR","Noto Sans KR",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;word-break:keep-all}
-h1,h2,h3,p,dl,dd,ol{margin:0;padding:0}h1{font-weight:600;font-size:34px;line-height:1.1;letter-spacing:-.03em}h2{font-weight:500;font-size:clamp(28px,3.4vw,44px);line-height:1.15;letter-spacing:-.03em}h3{font-weight:600;font-size:15px}
-.app{display:grid;grid-template-columns:minmax(0,1fr) 328px;grid-template-rows:minmax(0,1fr) auto;height:100svh;min-height:640px;max-height:1080px}
-#stage{position:relative;background:var(--bg);overflow:hidden}#stage canvas{position:absolute;inset:0;display:block}
-#stage::before{content:"";position:absolute;inset:0 0 auto;height:230px;background:linear-gradient(#0d1010d9,#0d101000);opacity:0;transition:opacity .5s;pointer-events:none;z-index:1}#stage.in::before{opacity:1}.head,.views{z-index:2;transition:color .4s}#stage.in :is(.head,.views){color:#f2f3ef}
-.head{position:absolute;left:28px;top:24px;pointer-events:none}
-.count{display:flex;align-items:baseline;gap:8px;margin-top:14px}.count b{font-weight:300;font-size:92px;line-height:.9;letter-spacing:-.06em}.count span{font-size:15px;line-height:1.4;max-width:6.4em}
-.views{position:absolute;right:24px;top:20px;display:flex}
-button{font:500 15px/1 "IBM Plex Sans KR","Noto Sans KR",sans-serif;color:inherit;background:none;border:0;min-height:44px;padding:0 12px;cursor:pointer;border-radius:0;white-space:nowrap;transition:background .15s,color .15s}
-.views button,.tap button{position:relative}.views button::after,.tap button::after{content:"";position:absolute;left:12px;right:12px;bottom:8px;height:2px;background:var(--hot);transform:scaleX(0);transform-origin:left;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
-.views button[aria-pressed=true]::after,.tap button[aria-pressed=true]::after,.views button:hover::after{transform:none}
-.zoom{position:absolute;right:24px;bottom:20px;display:grid;background:var(--sheet)}.zoom button{width:44px;padding:0;font-size:22px;font-weight:300}.zoom button+button{border-top:1px solid var(--line)}.zoom button:hover{background:var(--ink);color:var(--sheet)}
-#badge{position:absolute;left:28px;bottom:24px;font-size:clamp(18px,1.9vw,25px);font-weight:500;letter-spacing:-.02em;pointer-events:none;line-height:1.25;background:var(--sheet);padding:9px 14px}#badge:empty{display:none}#badge small{display:block;font-size:14px;font-weight:400;letter-spacing:0}
-#badge.warn{background:var(--hot);color:light-dark(#fff,#200700)}
-#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--sheet);font-size:13px;padding:3px 8px;transform:translate(14px,-120%);white-space:nowrap}
-aside{grid-row:1/3;grid-column:2;border-left:1px solid var(--line);overflow:auto;padding:22px 24px 26px;scrollbar-width:thin}
-.grp+.grp{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
-.solid{width:100%;background:var(--ink);color:var(--sheet);min-height:48px}.solid:hover{background:var(--hot);color:light-dark(#fff,#200700)}button:disabled{opacity:.4;cursor:default}
-.pair{display:grid;grid-template-columns:1fr 1fr;margin:10px 0 0;border:1px solid var(--line)}.pair button+button{border-left:1px solid var(--line)}.pair button:hover{background:var(--ink);color:var(--sheet)}
-.pair+.solid{margin-top:-1px}
-#fit{font-size:14px;line-height:1.5;margin-top:12px;min-height:42px}#fit.no{color:var(--hot);font-weight:500}
-label.r{display:grid;grid-template-columns:1fr auto;font-size:14px;margin-top:10px;line-height:1.4}label.r output{font-weight:600}
-/* 스케일 자처럼 눈금이 있는 슬라이더 */
-input[type=range]{grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%;height:30px;margin:0;cursor:ew-resize;background:linear-gradient(var(--ink),var(--ink)) 0 70%/100% 1px no-repeat,repeating-linear-gradient(90deg,var(--mute) 0 1px,transparent 1px calc((100% - 1px)/20)) 0 45%/100% 6px no-repeat}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:26px;background:var(--hot);border:0;clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
-input[type=range]::-moz-range-thumb{width:12px;height:26px;background:var(--hot);border:0;border-radius:0;clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
-select{font:400 16px "IBM Plex Sans KR","Noto Sans KR",sans-serif;width:100%;min-height:44px;color:inherit;background:var(--sheet);border:0;border-bottom:1px solid var(--ink);border-radius:0;cursor:pointer}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "IBM Plex Sans KR","Noto Sans KR",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;word-break:keep-all}
+h1,h2,h3,p,dl,dd,ol{margin:0;padding:0}h1{font-weight:600;font-size:20px;line-height:1.2;letter-spacing:-.02em;white-space:nowrap}h2{font-weight:600;font-size:clamp(26px,3vw,38px);line-height:1.2;letter-spacing:-.03em}h3{font-weight:600;font-size:15px}
+button{font:500 15px/1 "IBM Plex Sans KR","Noto Sans KR",sans-serif;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){background:#2a383d;border-color:#5b6b70}button:disabled{opacity:.42;cursor:default}button[aria-pressed=true],button[aria-expanded=true]{border-color:var(--hot);color:#ffc09b}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.app{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100svh;min-height:640px;overflow:hidden}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:2px solid var(--line)}.bar h1{margin-right:auto;padding-right:14px}
+#stage{position:relative;background:var(--line);overflow:hidden}#stage canvas{position:absolute;inset:0;display:block}
+.panes{position:absolute;inset:0;display:grid;grid-template:1fr 1fr/1fr 1fr;gap:3px;pointer-events:none}
+.pane{position:relative}.panes.solo{display:block}.panes.solo .pane{display:none}.panes.solo .pane.on{display:block;height:100%}
+.pane::before{content:"";position:absolute;inset:0 0 auto;height:84px;background:linear-gradient(#0b1114c4,#0b111400)}
+.pane h2{position:absolute;left:18px;top:15px;right:70px;font-size:clamp(13px,1.15vw,16px);font-weight:600;letter-spacing:0;line-height:1.35;text-shadow:0 1px 6px #000a}.pane h2 span{font-weight:400;color:#d5dddd}
+.chip{position:absolute;background:#1d292ddb;border:1px solid #56666b;border-radius:9px;box-shadow:0 6px 20px #0006;pointer-events:none}
+.count{left:18px;top:50px;padding:8px 14px 9px;line-height:1.35;font-size:14px;color:#d5dddd}.count b{font-weight:400;font-size:36px;line-height:1.05;color:#fff;letter-spacing:-.02em}.count strong{font-size:17px;font-weight:600;color:#fff;margin-left:5px}.count span{display:block}
+.stat{left:18px;bottom:18px;padding:9px 16px 9px 12px;display:flex;align-items:center;gap:11px;font-size:17px;font-weight:600;line-height:1.3;max-width:calc(100% - 90px)}.stat small{display:block;font-size:14px;font-weight:400;color:#cdd7d8}.stat svg{width:34px;height:26px;flex:none;stroke:var(--hot);fill:none;stroke-width:2;stroke-linecap:round}.stat svg circle{fill:var(--hot);stroke:none}
+.stat.warn{background:#7c2114ee;border-color:#ff8a6e}.stat.warn svg{stroke:#ffd4c6}.stat.warn svg circle{fill:#ffd4c6}
+.name{left:18px;bottom:18px;padding:9px 14px;font-size:15px;font-weight:600;line-height:1.3}
+.zoom{right:16px;bottom:18px;display:grid;pointer-events:auto;overflow:hidden}.zoom button{width:42px;padding:0;border:0;border-radius:0;background:none;font-size:22px;font-weight:300}.zoom button+button{border-top:1px solid #56666b}
+.max{position:absolute;right:16px;top:10px;pointer-events:auto;width:44px;padding:0;background:#1d292ddb;border-color:#56666b;display:grid;place-items:center}.max svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}
+#tip{position:absolute;z-index:3;pointer-events:none;background:#f1f5f5;color:#12191c;border-radius:6px;font-size:13px;padding:3px 8px;transform:translate(14px,-120%);white-space:nowrap}
+#stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:2px solid var(--line)}#stages div{padding:9px 18px 10px;border-left:1px solid var(--line);font-size:13px;line-height:1.4;color:var(--mute)}#stages div:first-child{border:0}#stages b{display:inline-block;color:var(--ink);font-weight:600;font-size:17px;margin:0 8px}#stages .alert{background:#7c2114;color:#ffe0d6}
+aside{position:absolute;z-index:4;right:0;top:0;bottom:0;width:min(348px,100%);background:#141d21f7;border-left:1px solid #56666b;overflow:auto;padding:14px 20px 24px;transform:translateX(102%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s;scrollbar-width:thin}aside.open{transform:none;visibility:visible}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:18px}.grp+.grp{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.solid{width:100%;background:var(--hot);border-color:var(--hot);color:#1d0b02;font-weight:600;margin-top:8px}.solid:hover:not(:disabled){background:#ffa06d;border-color:#ffa06d}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fit{font-size:14px;line-height:1.5;margin-top:12px;min-height:42px}#fit.no{color:#ffab8f;font-weight:500}
+label.r{display:grid;grid-template-columns:1fr auto;font-size:14px;margin-top:8px;line-height:1.4}label.r output{font-weight:600}
+input[type=range]{grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%;height:30px;margin:0;cursor:ew-resize;background:linear-gradient(#566a70,#566a70) 0 50%/100% 3px no-repeat}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:5px solid var(--hot);box-shadow:0 0 12px #ff8a4c99}input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:#fff;border:5px solid var(--hot);box-shadow:0 0 12px #ff8a4c99}
+select{font:400 16px "IBM Plex Sans KR","Noto Sans KR",sans-serif;width:100%;min-height:44px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:0 10px;cursor:pointer;margin-top:8px}
 label.c{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:15px;cursor:pointer}
-input[type=checkbox]{appearance:none;-webkit-appearance:none;width:38px;height:20px;margin:0;flex:none;border:1px solid var(--ink);position:relative;cursor:pointer;transition:background .2s}input[type=checkbox]::before{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;background:var(--ink);transition:transform .2s cubic-bezier(.2,.8,.2,1)}input[type=checkbox]:checked{background:var(--ink)}input[type=checkbox]:checked::before{transform:translateX(18px);background:var(--sheet)}
-.tap{display:flex;margin:4px -12px 0}.tap button{padding:0 11px}
-:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
-.foot{border-top:1px solid var(--line);display:grid;grid-template-columns:auto minmax(0,1fr)}
-.ctl{display:grid;grid-template-columns:repeat(3,auto);border-right:1px solid var(--line);align-content:center;padding:6px 14px}.ctl button{text-align:left;flex:none}.ctl button:hover:not(:disabled){color:var(--hot)}#play{font-weight:600}
-#stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}#stages div{padding:14px 14px 12px;border-left:1px solid var(--line);font-size:13px;line-height:1.45;color:var(--mute)}#stages div:first-child{border:0}#stages b{display:block;color:var(--ink);font-weight:500;font-size:clamp(16px,1.5vw,21px);letter-spacing:-.02em;white-space:nowrap}#stages .alert{background:var(--hot);color:light-dark(#fff,#200700)}#stages .alert b{color:inherit}
-section{padding:clamp(48px,7vw,104px) clamp(16px,4vw,64px);border-top:1px solid var(--line)}
-.plans{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,64px);margin-top:36px}.plans svg{display:block;width:100%;height:auto}.plans figure{margin:0}.plans figcaption{display:flex;justify-content:space-between;align-items:end;border-top:1px solid var(--ink);margin-top:14px;padding-top:10px;font-size:15px;line-height:1.5}.plans figcaption b{font-weight:300;font-size:clamp(40px,5.4vw,76px);line-height:.95;letter-spacing:-.05em}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:42px;height:24px;margin:0;flex:none;border-radius:12px;background:#3a474c;position:relative;cursor:pointer;transition:background .2s}input[type=checkbox]::before{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}input[type=checkbox]:checked{background:var(--hot)}input[type=checkbox]:checked::before{transform:translateX(18px)}
+.tap{display:grid;grid-template-columns:auto auto auto;gap:6px;margin-top:8px}.tap button{padding:0 8px;font-size:14px}
+section{padding:clamp(40px,6vw,84px) clamp(16px,4vw,64px);border-top:1px solid var(--line)}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,64px);margin-top:32px}.plans svg{display:block;width:100%;height:auto}.plans figure{margin:0}.plans figcaption{display:flex;justify-content:space-between;align-items:end;border-top:1px solid var(--line);margin-top:14px;padding-top:12px;font-size:15px;line-height:1.5}.plans figcaption b{font-weight:300;font-size:clamp(40px,5vw,68px);line-height:.95;letter-spacing:-.04em}
 .two{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,6vw,96px)}
-.book{margin-top:28px}.book>div{display:grid;grid-template-columns:7em 1fr;gap:16px;padding:16px 0;border-top:1px solid var(--line)}.book dt{font-weight:600}.book dt small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
-#log{list-style:none;font-size:15px;height:430px;overflow:auto;margin-top:28px;scrollbar-width:thin}#log li{display:grid;grid-template-columns:3.6em 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--line)}#log span{color:var(--mute)}
-.note a{color:inherit}.note+.note{margin-top:14px}.note{font-size:14px;color:var(--mute);max-width:80ch;margin-top:40px}
-@media(max-width:1180px){.foot{grid-template-columns:minmax(0,1fr)}.ctl{display:flex;overflow-x:auto;border:0;border-bottom:1px solid var(--line);padding:0 14px}.count b{font-size:72px}}
-@media(max-width:900px){.app{display:block;height:auto;max-height:none}#stage{height:max(440px,68svh)}aside{border:0;border-top:1px solid var(--line);padding:24px 16px}.head{left:16px;top:16px}.views{left:4px;right:auto;top:auto;bottom:4px}.zoom{right:16px;bottom:64px}#badge{left:16px;bottom:58px}h1{font-size:26px}.count{margin-top:8px}.count b{font-size:52px}.two{grid-template-columns:minmax(0,1fr)}#log{height:auto;max-height:320px}}
-@media(max-width:620px){#stages{grid-template-columns:1fr 1fr}#stages div,#stages div:first-child{border:0;border-bottom:1px solid var(--line)}#stages div:nth-child(even){border-left:1px solid var(--line)}#stages div:last-child{grid-column:1/-1;border-bottom:0}.plans{gap:14px}.plans figcaption{display:block}.plans figcaption b{display:block;margin-top:8px}.ctl{padding:0 4px}.book>div{grid-template-columns:5.4em 1fr}}
+.book{margin-top:24px}.book>div{display:grid;grid-template-columns:7em 1fr;gap:16px;padding:15px 0;border-top:1px solid var(--line)}.book dt{font-weight:600}.book dt small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+#log{list-style:none;font-size:15px;max-height:430px;overflow:auto;margin-top:24px;scrollbar-width:thin}#log li{display:grid;grid-template-columns:3.6em 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--line)}#log span{color:var(--mute)}
+.note{font-size:14px;color:var(--mute);max-width:80ch;margin-top:36px}.note a{color:inherit}.note+.note{margin-top:14px}
+@media(max-width:1000px){.app{height:auto;min-height:0}.bar{overflow-x:auto}.bar>*{flex:none}#stage{height:max(560px,78svh)}aside{position:fixed}.count b{font-size:28px}.count{top:56px;padding:6px 11px 7px}.stat{font-size:15px;left:10px;bottom:10px}.name{left:10px;bottom:10px;font-size:14px}.zoom{right:10px;bottom:10px}.pane h2{left:12px;top:12px}.max{right:10px;top:8px}.count{left:12px}.pane h2 span{display:block}}
+@media(max-width:700px){.panes:not(.solo){grid-template:repeat(4,1fr)/1fr}#stage{height:1080px}#stage.one{height:78svh}#stages{grid-template-columns:1fr 1fr}#stages div,#stages div:first-child{border:0;border-bottom:1px solid var(--line)}#stages div:last-child{grid-column:1/-1}#stages b{display:block;margin:0}.two{grid-template-columns:minmax(0,1fr)}.plans{gap:14px}.plans figcaption{display:block}.plans figcaption b{display:block;margin-top:8px}.book>div{grid-template-columns:5.4em 1fr}.pane h2 span{display:inline}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div class="app">
-  <div id="stage">
-    <div class="head"><h1>자율주차 시뮬레이터</h1><div class="count"><b id="num"></b><span id="numt"></span></div></div>
-    <div class="views" id="views"><button data-v="orbit" aria-pressed="true">조감</button><button data-v="top" aria-pressed="false">평면</button><button data-v="chase" aria-pressed="false">뒤따라가기</button><button data-v="car" aria-pressed="false">차량 시점</button></div>
-    <div id="badge" role="status"></div>
-    <div class="zoom"><button id="zin" aria-label="확대">+</button><button id="zout" aria-label="축소">−</button></div>
-    <div id="tip" hidden></div>
-  </div>
-  <div class="foot">
-    <div class="ctl"><button id="play">일시정지</button><button id="speed">속도 2배</button><button id="sensor" aria-pressed="true">센서 숨기기</button><button id="ped">보행자 보내기</button><button id="out">한 대 출차</button><button id="reset">처음부터</button></div>
-    <div id="stages"></div>
-  </div>
-  <aside>
-    <div class="grp"><h3>주차장 설계</h3><div class="pair"><button id="preH">사람 기준</button><button id="preA">AI 고밀도</button></div><button id="opt" class="solid">최적 배치 찾기</button><p id="fit" role="status"></p><div id="sliders"></div></div>
+  <div class="bar"><h1>자율주차 시뮬레이터</h1><button id="play">일시정지</button><button id="speed">속도 2배</button><button id="ped">보행자 보내기</button><button id="out">한 대 출차</button><button id="sensor" aria-pressed="true">센서 표시</button><button id="reset">처음부터</button><button id="design" aria-expanded="false" aria-controls="panel">주차장 설계</button></div>
+  <div id="stage"><div class="panes" id="panes">
+    <div class="pane" data-v="iso"><h2>ISOMETRIC OVERVIEW <span>(등각 3D 뷰)</span></h2><button class="max" aria-label="등각 3D 뷰 크게 보기"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><div class="chip count"><b id="num"></b><strong>대 수용</strong><span id="numt"></span></div><div class="chip stat" id="badge"><svg viewBox="0 0 34 26" aria-hidden="true"><circle cx="17" cy="13" r="3.2"/><path d="M11.5 7.5a8 8 0 0 0 0 11M22.500 7.500a8 8 0 0 1 0 11M7 3.500a13.500 13.500 0 0 0 0 19M27 3.500a13.500 13.500 0 0 1 0 19"/></svg><div role="status"></div></div><div class="chip zoom"><button data-z=".8" aria-label="확대">+</button><button data-z="1.25" aria-label="축소">−</button></div></div>
+    <div class="pane" data-v="top"><h2>TOP-DOWN BIRD'S-EYE VIEW <span>(탑다운 평면 뷰)</span></h2><button class="max" aria-label="탑다운 평면 뷰 크게 보기"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><div class="chip name">전체 구역 탑다운 뷰</div><div class="chip zoom"><button data-z=".8" aria-label="확대">+</button><button data-z="1.25" aria-label="축소">−</button></div></div>
+    <div class="pane" data-v="drive"><h2>DRIVER PERSPECTIVE / APPROACH VIEW <span>(운전자 시점 / 전방 접근 뷰)</span></h2><button class="max" aria-label="운전자 시점 크게 보기"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><div class="chip stat" id="badge2"><svg viewBox="0 0 34 26" aria-hidden="true"><circle cx="17" cy="13" r="3.2"/><path d="M11.5 7.5a8 8 0 0 0 0 11M22.500 7.500a8 8 0 0 1 0 11M7 3.500a13.500 13.500 0 0 0 0 19M27 3.500a13.500 13.500 0 0 1 0 19"/></svg><div></div></div></div>
+    <div class="pane" data-v="back"><h2>REVERSE ANGLE / SIDE PERSPECTIVE <span>(반대 방향 / 측면 뷰)</span></h2><button class="max" aria-label="반대 방향 뷰 크게 보기"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><div class="chip name">반대 방향 모니터링 뷰</div></div>
+  </div><div id="tip" hidden></div></div>
+  <div id="stages"></div>
+  <aside id="panel" aria-label="주차장 설계">
+    <div class="top"><h3>주차장 설계</h3><button id="close">닫기</button></div>
+    <div class="grp"><div class="pair"><button id="preH">사람 기준</button><button id="preA">AI 고밀도</button></div><button id="opt" class="solid">최적 배치 찾기</button><p id="fit" role="status"></p><div id="sliders"></div></div>
     <div class="grp"><h3>주차 칸을 누르면</h3><div class="tap" id="tap"><button data-k="go" aria-pressed="true">목적지</button><button data-k="car" aria-pressed="false">차 넣기/빼기</button><button data-k="cart" aria-pressed="false">상자 놓기</button></div></div>
     <div class="grp"><h3>주차 방식</h3>
       <select id="mode" aria-label="주차 방향"><option value="1">후진주차 (앞이 통로 쪽)</option><option value="0">전면주차 (앞이 벽 쪽)</option></select>
@@ -91,18 +85,16 @@ $('map').innerHTML=[['하드웨어','2장','지붕의 라이다가 광선 180개
 
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let sim,view=null,play=!still,speed=2,tap='go',busy=false,timer,outWait=false,logKey='',last=0,ui=0,acc=0;
-const dark=matchMedia('(prefers-color-scheme:dark)'),theme=()=>{const t=document.documentElement.dataset.theme;view&&view.theme(t?t==='dark':dark.matches)};
-dark.addEventListener('change',theme);const mo=new MutationObserver(theme);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 const save=()=>{try{localStorage.setItem('avp-params',JSON.stringify(P))}catch(e){}};
 function syncUI(){for(const [k,,,,,f] of SL){$('s-'+k).value=P[k];$('o-'+k).textContent=f(P[k])}$('mode').value=P.rearIn?'1':'0';$('strategy').value=P.strategy;for(const k of ['auto','localize','safety'])$(k).checked=P[k]}
 function plan(L,extra){
-  const c=L.stalls.map((s,i)=>{const w=1.62,h=4.1,x=s.x-w/2,y=s.y-h/2,d=s.side>0?1:0,hot=i>=L.stalls.length-extra;return `<g fill="${hot?'var(--hot)':'var(--ink)'}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".42"/><rect x="${x+.22}" y="${y+(d?.95:1.0)}" width="${w-.44}" height="2.1" rx=".25" fill="var(--sheet)" opacity=".28"/></g>`}).join('');
+  const c=L.stalls.map((s,i)=>{const w=1.62,h=4.1,x=s.x-w/2,y=s.y-h/2,d=s.side>0?1:0,hot=i>=L.stalls.length-extra;return `<g fill="${hot?'var(--hot)':'var(--ink)'}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".42"/><rect x="${x+.22}" y="${y+(d?.95:1.0)}" width="${w-.44}" height="2.1" rx=".25" fill="var(--bg)" opacity=".28"/></g>`}).join('');
   const l=L.stalls.map(s=>`M${s.x-s.w/2} ${s.y-2.5}v5`+(s.col===L.n-1?`M${s.x+s.w/2} ${s.y-2.5}v5`:'')).join('');
   return `<svg viewBox="-.3 -.3 ${L.W+.6} ${L.H+.6}" role="img" aria-label="${L.stalls.length}대 평면도"><path d="M${L.lane} ${L.H}H${L.W-L.lane}M0 ${L.H}V0H${L.W}V${L.H}" fill="none" stroke="var(--ink)" stroke-width=".28"/><path d="${l}" stroke="var(--ink)" stroke-width=".07" opacity=".5"/>${c}</svg>`;
 }
 function compare(){
   const hl=C.makeLayout({...P,...HUMAN}),h=hl.stalls.length,n=sim.L.stalls.length,A=P.W*P.H,per=k=>k?`한 대에 ${(A/k).toFixed(1)} m²`:'배치할 수 없음',d=n-h;
-  $('num').textContent=n;$('numt').innerHTML=`대 수용<br>${h?d?`사람 기준보다 ${Math.abs(d)}대 ${d>0?'더':'덜'}`:'사람 기준과 같음':''}`;
+  $('num').textContent=n;$('numt').textContent=h?d?`사람 기준보다 ${Math.abs(d)}대 ${d>0?'더':'덜'}`:'사람 기준과 같음':'';
   $('cmpT').textContent=d>0?`같은 땅에 ${d}대가 더 들어갑니다`:d<0?`같은 땅에 ${-d}대가 덜 들어갑니다`:'사람 기준과 수용 대수가 같습니다';
   const f=(L,t,k,x,p)=>`<figure>${plan(L,x)}<figcaption><span>${t}<br>칸 ${p.stallW.toFixed(2)} m, 통로 ${p.aisle.toFixed(1)} m<br>${per(k)}</span><b>${k}</b></figcaption></figure>`;
   $('plans').innerHTML=f(hl,'사람 기준',h,0,HUMAN)+f(sim.L,'현재 설계',n,Math.max(0,d),P);
@@ -118,7 +110,7 @@ function rebuild(){
 function text(){
   const e=sim.ego,S=sim.stats,L=sim.L,vac=L.stalls.length-sim.cars.size,st=e&&e.stage,b=$('badge');
   const [m,s]=e?st==='hit'?['접촉 발생','차량을 세우고 견인합니다']:st==='stuck'?['안전 정지','갈 수 있는 경로가 없습니다']:st==='done'?[e.mode==='in'?'주차 완료':'출차 완료','']:e.brake?['비상 정지','예상 밖 물체가 앞에 있습니다']:[`${e.mode==='in'?sim.name(e.stall)+'으로':'출구로'} ${e.dir<0?'후진':'전진'}`,`${(Math.abs(e.v)*3.6).toFixed(1)} km/h`]:sim.full?vac>sim.carts.size?[`빈칸 ${vac}개`,'들어갈 수 있는 경로가 없습니다']:['만차','한 대를 출차해 보세요']:[P.auto?'다음 차량 준비 중':'대기 중',''];
-  if(view){b.innerHTML=`${m}<small>${s}</small>`;b.className=e&&(e.brake||st==='hit')?'warn':''}
+  if(view)for(const [q,x] of [[b,''],[$('badge2'),e&&e.mode==='in'&&st==='park'?' (진입 중)':'']]){q.lastElementChild.innerHTML=`${m}${e&&!e.brake&&(st==='drive'||st==='park')?x:''}<small>${s}</small>`;q.classList.toggle('warn',!!e&&(e.brake||st==='hit'))}
   const cells=[['인지',e?`점 ${e.hits.filter(h=>h[2]).length}개`:`빈칸 ${vac}개`,e&&e.odd.length?`미확인 ${e.odd.length}개`:'미확인 물체 없음'],['위치추정',e?`${((e.locErr||0)*100).toFixed(1)} cm`:'대기',e?P.localize?`오차, 마커 ${(e.used||[]).length}개`:'오차, 보정 꺼짐':'마커 준비'],['판단',e?`${e.plan.len.toFixed(0)} m`:'대기',e?`방향 전환 ${e.plan.cusps}번`:'칸 선택 전'],['제어',e?`조향 ${(e.steer*57.3).toFixed(0)}°`:S.parked?`평균 ${(S.time/S.parked).toFixed(0)}초`:'대기',e?`이탈 ${(Math.abs(e.lat||0)*100).toFixed(1)} cm`:`주차 ${S.parked}대`],['안전',P.safety?e&&e.brake?'정지 중':'감시 중':'감시 꺼짐',`정지 ${S.stops}회, 접촉 ${S.hit}회`]];
   $('stages').innerHTML=cells.map(([a,b,c],i)=>`<div class="${i===4&&e&&(e.brake||st==='hit')?'alert':''}">${a}<b>${b}</b>${c}</div>`).join('');
   $('ped').disabled=!e||!!sim.ped||st!=='drive';$('out').textContent=outWait?'출차 예약됨':'한 대 출차';$('out').disabled=outWait||!sim.cars.size;
@@ -148,10 +140,12 @@ $('opt').onclick=async()=>{
 const label=()=>{$('play').textContent=play?'일시정지':'재생'};label();
 $('play').onclick=()=>{play=!play;label()};
 $('speed').onclick=()=>{speed=speed===8?1:speed*2;$('speed').textContent=`속도 ${speed}배`};
-$('sensor').onclick=()=>{if(!view)return;view.sensor=!view.sensor;$('sensor').textContent=view.sensor?'센서 숨기기':'센서 보기';$('sensor').setAttribute('aria-pressed',view.sensor)};
+$('sensor').onclick=()=>{if(!view)return;view.sensor=!view.sensor;$('sensor').setAttribute('aria-pressed',view.sensor)};
 const press=(box,b)=>{for(const x of box.children)x.setAttribute('aria-pressed',x===b)};
-$('views').onclick=ev=>{const b=ev.target.closest('button');if(!b||!view)return;view.mode=b.dataset.v;Object.assign(view.orbit,{d:1,tx:0,tz:0});press($('views'),b)};
-$('zin').onclick=()=>view&&view.zoom(.8);$('zout').onclick=()=>view&&view.zoom(1.25);
+$('panes').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const el=b.closest('.pane'),p=view&&view.panes.find(p=>p.el===el);if(b.dataset.z){if(p)view.zoom(+b.dataset.z,p);return}
+  const on=$('panes').classList.toggle('solo');for(const x of $('panes').children)x.classList.toggle('on',on&&x===el);$('stage').classList.toggle('one',on);b.setAttribute('aria-pressed',on);if(view)view.resize()};
+const panel=o=>{$('panel').classList.toggle('open',o);$('design').setAttribute('aria-expanded',o)};
+$('design').onclick=()=>panel(!$('panel').classList.contains('open'));$('close').onclick=()=>{panel(false);$('design').focus()};addEventListener('keydown',ev=>{if(ev.key==='Escape')panel(false)});
 $('ped').onclick=()=>{if(!sim.sendPed())sim.say('인지','지금은 보행자가 건널 통로가 없습니다')};
 $('out').onclick=()=>{outWait=true};$('reset').onclick=rebuild;
 $('tap').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;tap=b.dataset.k;press($('tap'),b)};
@@ -170,11 +164,11 @@ function wire(){
 const FILES=[['js/three.bundle.js','3D 엔진'],['assets/textures.js','콘크리트 재질과 조명'],['assets/cars.js','차량 모델'],['assets/person.js','보행자 모델'],['assets/box.js','장애물 모델'],['js/scene.js','장면']];
 const load=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error(u+' 불러오기 실패'));document.head.append(s)});
 async function open3D(){
-  const b=$('badge');
+  const b=$('badge').lastElementChild;
   try{
     for(let i=0;i<FILES.length;i++){b.innerHTML=`${FILES[i][1]} 불러오는 중<small>${FILES.length}개 중 ${i+1}번째</small>`;await load(FILES[i][0])}
     try{await Promise.race([document.fonts.load('600 96px "IBM Plex Sans KR"','입구출구ABCDE0123456789'),new Promise(r=>setTimeout(r,1500))])}catch(e){}
-    const v=new View3D($('stage'));v.still=still;view=v;theme();wire();window.__avp.view=v;
+    const v=new View3D($('stage'));v.still=still;view=v;wire();window.__avp.view=v;
   }catch(e){b.textContent='3D 화면을 열지 못했습니다. 새로고침하거나 브라우저의 하드웨어 가속을 켜 보세요.';console.warn(e)}
 }
 syncUI();rebuild();window.__avp={get sim(){return sim}};open3D();

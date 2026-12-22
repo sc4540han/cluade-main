@@ -29,8 +29,10 @@
     const n = Math.max(0, Math.floor(usable / stallW + 1e-9)), pad = (usable - n * stallW) / 2;
     for (const r of rows) {
       for (let i = 0; i < n; i++) stalls.push({ id: stalls.length, x: x0 + pad + (i + .5) * stallW, y: r.y + STALL_LEN / 2, w: stallW, side: r.side, aisle: r.aisle, row: rows.indexOf(r), col: i });
-      for (const px of [lane + .2, W - lane - .2]) pillars.push({ x: px, y: r.y + STALL_LEN / 2, th: 0, hl: .15, hw: .3 });
+      for (const px of [lane + .2, W - lane - .2]) pillars.push({ x: px, y: r.y + STALL_LEN / 2, th: 0, hl: .18, hw: .4, row: rows.indexOf(r) });
     }
+    // 등을 맞댄 두 줄 사이의 기둥: 차 뒤쪽 여유(0.3 m) 안에 들어가며 실제 장애물로 계산한다
+    for (let k = 1; k < rows.length; k++) if (rows[k].side > 0 && rows[k - 1].side < 0 && n > 3) for (let i = 3; i < n; i += 4) pillars.push({ x: x0 + pad + i * stallW, y: rows[k].y, th: 0, hl: .26, hw: .19, row: -1 });
     return { W, H, stallW, aisle, lane, rows, aisles, stalls, pillars, n, usedH: y, area: W * H };
   }
   // 칸 안의 최종 자세. rearIn: 후진주차(앞이 통로 쪽)
