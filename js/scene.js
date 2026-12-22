@@ -3,8 +3,8 @@
 (function (root) {
   'use strict';
   const T = THREE, C = Core, WALL = 3;
-  const LOOK = { bg: '#0b1114', floor: '#62696b', bay: '#4b5356', sun: .9, hemi: .3, env: .62, pool: .75, lamp: 26 };
-  const HOT = '#ff8a4c', BACK = '#58c7ee', PAINT = ['#eceeec', '#a9afb1', '#4d5357', '#e2e1da', '#6f747a', '#1c4480', '#f1f2ee'];
+  const LOOK = { bg: '#0d0f10', floor: '#62696b', bay: '#4b5356', sun: .9, hemi: .3, env: .62, pool: .75, lamp: 26 };
+  const HOT = '#ff8a4c', BACK = '#58c7ee', PAINT = ['#c9cdce', '#8d9497', '#3a4045', '#6e1d1a', '#5d6a62', '#1d3a66', '#f3f3ef'];
   const OVER = 1, LOW = 2; // 위에서 보는 화면 전용 / 실내 화면 전용 레이어
 
   const bytes = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
@@ -15,9 +15,15 @@
   function worldUV(g, k) { const p = g.attributes.position, n = g.attributes.normal, u = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ny = Math.abs(n.getY(i)), nx = Math.abs(n.getX(i)); u[i * 2] = (ny > .5 ? x : nx > .5 ? z : x) * k; u[i * 2 + 1] = (ny > .5 ? z : y) * k; } g.setAttribute('uv', new T.BufferAttribute(u, 2)); return g; }
   function carGeometry() {
     const { meta, data } = ASSETS.cars, buf = bytes(data).buffer, out = {};
-    const geo = q => { const g = new T.BufferGeometry(), a = new Int16Array(buf, q.p, q.v * 3), b = new Int8Array(buf, q.n, q.v * 3), k = q.s / 32767; g.setAttribute('position', new T.BufferAttribute(Float32Array.from(a, x => x * k), 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(b, x => x / 127), 3)); if (q.uv != null) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(buf, q.uv, q.v * 2), 2)); g.setIndex(new T.BufferAttribute(q.w === 2 ? new Uint16Array(buf, q.i, q.c) : new Uint32Array(buf, q.i, q.c), 1)); return g; };
+    const at = (g, n, a, k) => g.setAttribute(n, new T.BufferAttribute(a, k));
+    const geo = q => {
+      const g = new T.BufferGeometry(), n8 = Float32Array.from(new Int8Array(buf, q.n, q.v * 3), x => x / 127); at(g, 'normal', n8, 3);
+      if (q.s) { const k = q.s / 32767; at(g, 'position', Float32Array.from(new Int16Array(buf, q.p, q.v * 3), x => x * k), 3); at(g, 'uv', new Float32Array(buf, q.uv, q.v * 2), 2); g.setIndex(new T.BufferAttribute(q.w === 2 ? new Uint16Array(buf, q.i, q.c) : new Uint32Array(buf, q.i, q.c), 1)); return g; }
+      at(g, 'position', Float32Array.from(new Uint16Array(buf, q.p, q.v * 3), (x, i) => q.lo[i % 3] + x / 65535 * q.sc[i % 3]), 3); if (q.t != null) at(g, 'uv', Float32Array.from(new Uint16Array(buf, q.t, q.v * 2), (x, i) => q.ta[i % 2] + x / 65535 * q.tb[i % 2]), 2);
+      g.setIndex(new T.BufferAttribute(q.w ? new Uint32Array(buf, q.x, q.i) : new Uint16Array(buf, q.x, q.i), 1)); return g;
+    };
     for (const n in meta) if (meta[n] && typeof meta[n] === 'object' && !Array.isArray(meta[n])) { out[n] = {}; for (const k in meta[n]) out[n][k] = geo(meta[n][k]); }
-    out.r = meta.WheelRearL_r; return out;
+    out.r = meta.r; out.axles = meta.axles; return out;
   }
   function envMap(r) {
     const { w, h, data } = ASSETS.env, s = bytes(data), a = new Uint16Array(w * h * 4), H = T.DataUtils.toHalfFloat;
@@ -30,7 +36,7 @@
   class View {
     constructor(host) {
       this.host = host; const r = this.r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }); this.small = host.clientWidth < 700 || matchMedia('(pointer:coarse)').matches;
-      r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping; host.prepend(r.domElement);
+      r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.AgXToneMapping; host.prepend(r.domElement);
       this.s = new T.Scene(); this.s.background = new T.Color(LOOK.bg); this.sensor = true; this.time = 0; r.setScissorTest(true); r.shadowMap.autoUpdate = false;
       // 네 화면: DOM의 .pane 요소가 자리와 크기를 정하고, 캔버스 하나에 나눠 그린다
       this.panes = [...host.querySelectorAll('.pane')].map(el => { const c = new T.PerspectiveCamera(32, 1, .1, 400), id = el.dataset.v, low = id === 'drive' || id === 'back'; c.layers.enable(low ? LOW : OVER); return { id, el, cam: c, low, eye: null, look: new T.Vector3(), orbit: { az: .5, el: .74, d: 1, tx: 0, tz: 0 } }; });
@@ -53,8 +59,16 @@
         paint: phy({ metalness: .45, roughness: .36, clearcoat: 1, clearcoatRoughness: .04 }), trim: std({ color: '#0e1011', roughness: .42, metalness: .3 }), glass: phy({ color: '#090c0e', roughness: .03, clearcoat: 1, clearcoatRoughness: 0 }), dark: std({ color: '#0c0d0e', roughness: .8 }), chrome: std({ color: '#c6cbcc', roughness: .18, metalness: 1 }), tyre: std({ color: '#131414', roughness: .88 }), rim: std({ color: '#aeb4b6', roughness: .26, metalness: .95 }), rimdark: std({ color: '#17191a', roughness: .5, metalness: .5 }), brake: std({ color: '#a51a0c', roughness: .4 }), plate: std({ color: '#e8e8e2', roughness: .6 }),
         head: std({ color: '#dfe6ea', roughness: .1, metalness: .4, emissive: '#fff', emissiveIntensity: .1 }), tail: std({ color: '#5d0a05', roughness: .2, emissive: '#ff1505', emissiveIntensity: .15 }), signal: std({ color: '#6b3a08', roughness: .3 }), cover: std({ map: cc, normalMap: cn, roughness: .95 }),
         person: std({ color: '#26323d', roughness: .85 }), egoPaint: phy({ color: '#f4f4f0', metalness: .15, roughness: .28, clearcoat: 1, clearcoatRoughness: .02 }), egoGlass: phy({ color: '#0d1417', roughness: 0, transparent: true, opacity: .42, clearcoat: 1, clearcoatRoughness: 0, side: T.DoubleSide, depthWrite: false }), cabin: std({ color: '#1c1f20', roughness: .7 }), seat: std({ color: '#5b615f', roughness: .75 }), dash: std({ color: '#0a0c0d', emissive: '#4fa3d8', emissiveIntensity: .5 }),
-        egoHead: std({ color: '#fff', emissive: '#fff3d8', emissiveIntensity: 5 }), egoTail: std({ color: '#5d0a05', emissive: '#ff1505', emissiveIntensity: 1 })
+        egoHead: std({ color: '#fff', emissive: '#fff3d8', emissiveIntensity: 5 }), egoTail: std({ color: '#a00805', roughness: .15, emissive: '#d00000', emissiveIntensity: .45 }),
+        gloss: std({ color: '#060708', roughness: .1 }), lens: phy({ color: '#ffffff', roughness: 0, transparent: true, opacity: .16, clearcoat: 1, depthWrite: false })
       };
+      // 일반 승용차 텍스처: 알파가 도장면이라 그 부분에만 차체 색을 입힌다
+      const X = ASSETS.cars.tex, map = k => { const t = L.load(X[k]); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+      for (const k of ['compact', 'hatch', 'sedan', 'van', 'suv']) {
+        const b = this.m[k + '.body'] = phy({ map: map(k), roughness: .4, metalness: .25, clearcoat: 1, clearcoatRoughness: .06 }); this.m[k + '.wheel'] = std({ map: map(k + 'W'), roughness: .5, metalness: .35 });
+        b.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', 'vec4 cm = texture2D(map, vMapUv); float cp = smoothstep(.05, .6, cm.a); diffuseColor.rgb = cm.rgb;').replace('#include <color_fragment>', '#ifdef USE_COLOR\n diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vColor, cp);\n#endif').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * cp;').replace('#include <clearcoat_pars_fragment>', '#include <clearcoat_pars_fragment>'); };
+      }
+      this.m.optics = std({ map: map('optics'), roughness: .12, emissive: '#fff', emissiveIntensity: .06 });
     }
     // 광택 바닥: 뒤집힌 카메라로 한 번 더 그린 뒤 거칠기에 따라 흐려서 섞는다
     buildMirror() {
@@ -83,7 +97,7 @@
     mesh(g, m, cast = true, p = this.site) { const o = new T.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; p.add(o); return o; }
     clear(g) { g.traverse(o => { if (o === g || !o.geometry) return; o.geometry.dispose(); if (o.userData.own) { o.material.map && o.material.map.dispose(); o.material.dispose(); } }); g.clear(); }
     text(text, x, y, z, h, { color = '#f2f3ef', rot = 0, weight = 600, op = 1, lit = false, p = this.under } = {}) {
-      const f = `${weight} 96px "IBM Plex Sans KR","Noto Sans KR",sans-serif`, q = document.createElement('canvas').getContext('2d'); q.font = f; const w = Math.ceil(q.measureText(text).width) + 16;
+      const f = `${weight} 96px "Pretendard Variable","Noto Sans KR",sans-serif`, q = document.createElement('canvas').getContext('2d'); q.font = f; const w = Math.ceil(q.measureText(text).width) + 16;
       const t = canvasTex(w, 128, g => { g.font = f; g.fillStyle = color; g.textBaseline = 'middle'; g.fillText(text, 8, 66); });
       const M = lit ? new T.MeshStandardMaterial({ map: t, transparent: true, opacity: op, roughness: .6, depthWrite: false, envMapIntensity: LOOK.env }) : new T.MeshBasicMaterial({ map: t, transparent: true, opacity: op, depthWrite: false, toneMapped: false });
       const o = new T.Mesh(planeXZ(h * w / 128, h, 0, 0, 0), M); o.userData.own = true; o.receiveShadow = lit; o.position.set(x, y, z); o.rotation.y = rot; o.renderOrder = 2; p.add(o); return o;
@@ -105,7 +119,7 @@
       for (const y of L.aisles) for (let x = L.lane + 9; x < W - L.lane; x += 12) arrow(x, y, 0); arrow(L.lane / 2, H - .5, -Math.PI / 2); arrow(W - L.lane / 2, H - .5, Math.PI / 2);
       for (const y of L.aisles) for (let x = L.lane + 1.5; x < W - L.lane - 2; x += 4) line(x, y - .62, x + 1.6, y - .62, .08); // 중앙 점선
       if (L.n) { // 칸 번호를 한 장의 텍스처에 모아 바닥에 칠한다
-        const N = L.stalls.length, cols = 10, rows = Math.ceil(N / cols), at = canvasTex(cols * 100, rows * 50, g => { g.fillStyle = '#f2f3ef'; g.font = '600 38px "IBM Plex Sans KR","Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; L.stalls.forEach((s, i) => g.fillText(String.fromCharCode(65 + s.row) + (s.col + 1), (i % cols + .5) * 100, (Math.floor(i / cols) + .5) * 50 + 2)); });
+        const N = L.stalls.length, cols = 10, rows = Math.ceil(N / cols), at = canvasTex(cols * 100, rows * 50, g => { g.fillStyle = '#f2f3ef'; g.font = '600 38px "Pretendard Variable","Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; L.stalls.forEach((s, i) => g.fillText(String.fromCharCode(65 + s.row) + (s.col + 1), (i % cols + .5) * 100, (Math.floor(i / cols) + .5) * 50 + 2)); });
         const q = L.stalls.map((s, i) => { const g = planeXZ(1.5, .75, 0, 0, 0), u = g.attributes.uv; for (let j = 0; j < 4; j++) u.setXY(j, (i % cols + u.getX(j)) / cols, 1 - (Math.floor(i / cols) + 1 - u.getY(j)) / rows); if (s.side < 0) g.rotateY(Math.PI); return g.translate(s.x, .02, s.y + s.side * 2.95); });
         const o = new T.Mesh(merge(q), new T.MeshStandardMaterial({ map: at, transparent: true, opacity: .85, roughness: .6, depthWrite: false, envMapIntensity: LOOK.env })); o.userData.own = true; o.receiveShadow = true; o.renderOrder = 2; U.add(o);
       }
@@ -135,20 +149,21 @@
       const s = this.sun, R = Math.max(W, H) * .66 + 5; s.position.set(W / 2 - 17, 46, H / 2 - 13); s.target.position.set(W / 2, 0, H / 2); Object.assign(s.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 5, far: 100 }); s.shadow.camera.updateProjectionMatrix();
     }
     // 같은 칸은 늘 같은 차종으로 보이도록 칸 번호에서 정한다
-    kind(id, c) { return c.hue === 6 ? 'sedan' : (id * 7919 + c.hue) % 17 === 0 ? 'covered' : (id * 31 + c.hue * 3) % 5 < 2 ? 'hatch' : 'sedan'; }
+    kind(id, c) { if (c.hue === 6) return 'x5'; const k = (id * 7919 + c.hue * 131) % 20; return k < 6 ? 'x5' : k < 10 ? 'sedan' : k < 13 ? 'hatch' : k < 15 ? 'compact' : k < 17 ? 'van' : k < 19 ? 'suv' : 'covered'; }
     syncFleet(sim) {
       let key = ''; for (const [k, c] of sim.cars) key += k + ':' + c.hue + ','; if (key === this.fleetKey) return; this.fleetKey = key; for (const o of this.fleet.children) o.dispose(); this.fleet.clear();
-      const G = { sedan: [], hatch: [], covered: [] }, o = new T.Object3D(), col = new T.Color(); for (const [k, c] of sim.cars) G[this.kind(k, c)].push(c);
+      const G = { x5: [], sedan: [], hatch: [], compact: [], van: [], suv: [], covered: [] }, o = new T.Object3D(), col = new T.Color(); for (const [k, c] of sim.cars) G[this.kind(k, c)].push(c);
       const put = (g, m, list, cast, paint, y = 0) => { const im = new T.InstancedMesh(g, m, list.length); im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; list.forEach((c, i) => { o.position.set(c.pose.x, y, c.pose.y); o.rotation.y = -c.pose.th; o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (paint) im.setColorAt(i, col.set(PAINT[c.hue])); }); this.fleet.add(im); return im; };
-      for (const k in G) if (G[k].length) for (const p in this.parts[k]) put(this.parts[k][p], this.m[p], G[k], /paint|trim|glass|tyre|cover/.test(p), p === 'paint');
+      for (const k in G) if (G[k].length) for (const p in this.parts[k]) put(this.parts[k][p], this.m[k + '.' + p] || this.m[p], G[k], /paint|trim|glass|tyre|cover|body|wheel/.test(p), p === 'paint' || p === 'body');
       if (sim.cars.size) put(this.blobG, this.blobM, [...sim.cars.values()], false, false, .016).renderOrder = 1;
     }
     buildEgo() {
-      const g = this.ego = new T.Group(), P = this.parts, m = this.m, as = { paint: m.egoPaint, glass: m.egoGlass, head: m.egoHead, tail: m.egoTail, roof: m.trim }; this.s.add(g);
-      for (const k in P.ego) { const o = this.mesh(P.ego[k], as[k] || m[k], k !== 'glass', g); if (k === 'glass') o.renderOrder = 5; }
-      this.wheels = [[0, -.79], [0, .79], [2.6, -.735], [2.6, .735]].map(([x, z]) => { const a = new T.Group(), b = new T.Group(), f = x > 1, S = f ? P.wheelF : P.wheelR; a.position.set(x, P.r, z); a.add(b); const side = new T.Group(); if (z > 0) side.rotation.y = Math.PI; b.add(side); for (const k in S) if (k !== 'brake') this.mesh(S[k], m[k] || m.dark, k === 'tyre', side); if (S.brake) { const s2 = new T.Group(); if (z > 0) s2.rotation.y = Math.PI; a.add(s2); this.mesh(S.brake, m.brake, false, s2); } g.add(a); return [a, b, f]; });
-      const lidar = this.lidar = new T.Group(); lidar.position.set(1.0, 1.40, 0); g.add(lidar); this.mesh(new T.CylinderGeometry(.085, .11, .05, 40), m.trim, true, lidar); this.mesh(new T.CylinderGeometry(.075, .075, .075, 40).translate(0, .06, 0), m.glass, true, lidar); this.mesh(new T.CylinderGeometry(.078, .078, .015, 40).translate(0, .105, 0), m.chrome, true, lidar);
-      this.lamp = new T.SpotLight('#fff1d6', 0, 24, .5, .7, 1.5); this.lamp.position.set(3.3, .68, 0); this.lamp.target.position.set(12, -.4, 0); g.add(this.lamp, this.lamp.target);
+      const g = this.ego = new T.Group(), P = this.parts, m = this.m, as = { paint: m.egoPaint, glass: m.egoGlass, head: m.egoHead, tail: m.egoTail }; this.s.add(g);
+      for (const k in P.ego) { const o = this.mesh(P.ego[k], as[k] || m[k], !/glass|lens/.test(k), g); if (/glass|lens/.test(k)) o.renderOrder = 5; }
+      // 휠 모델은 바깥면이 한쪽뿐이라 오른쪽은 180도 돌리고, 캘리퍼는 바퀴와 함께 구르지 않게 따로 붙인다
+      const [ar, af] = P.axles; this.wheels = [[ar, -.74], [ar, .74], [af, -.74], [af, .74]].map(([x, z]) => { const a = new T.Group(), b = new T.Group(), f = x > 1; a.position.set(x, P.r, z); a.add(b); const side = new T.Group(), s2 = new T.Group(); if (z > 0) side.rotation.y = s2.rotation.y = Math.PI; b.add(side); a.add(s2); for (const k in P.wheel) this.mesh(P.wheel[k], m[k] || m.dark, k === 'tyre', k === 'brake' ? s2 : side); g.add(a); return [a, b, f]; });
+      const lidar = this.lidar = new T.Group(); lidar.position.set(1.15, 1.545, 0); g.add(lidar); this.mesh(new T.CylinderGeometry(.085, .11, .05, 40), m.trim, true, lidar); this.mesh(new T.CylinderGeometry(.075, .075, .075, 40).translate(0, .06, 0), m.glass, true, lidar); this.mesh(new T.CylinderGeometry(.078, .078, .015, 40).translate(0, .105, 0), m.chrome, true, lidar);
+      this.lamp = new T.SpotLight('#fff1d6', 0, 24, .5, .7, 1.5); this.lamp.position.set(3.4, .7, 0); this.lamp.target.position.set(12, -.4, 0); g.add(this.lamp, this.lamp.target);
       this.blobG = planeXZ(5.0, 2.5, 1.3, 0, 0); this.blobM = new T.MeshBasicMaterial({ color: '#000', alphaMap: this.blob, transparent: true, opacity: .72, depthWrite: false }); const b = new T.Mesh(this.blobG, this.blobM); b.position.y = .017; b.renderOrder = 1; g.add(b); g.visible = false;
     }
     buildFx() {
@@ -199,10 +214,10 @@
       const sen = this.sensor && !!e; for (const o of [this.fan, this.pts, this.odd, this.rays, this.nodes, this.est]) o.visible = sen;
       if (e) {
         this.ego.position.set(e.x, 0, e.y); this.ego.rotation.y = -e.th; this.spin = (this.spin || 0) - e.v * dt / this.parts.r; for (const [a, b, f] of this.wheels) { if (f) a.rotation.y = -e.steer; b.rotation.z = this.spin; } this.lidar.rotation.y = -sim.t * 9;
-        this.m.egoTail.emissiveIntensity = e.brake || Math.abs(e.v) < .1 ? 6 : 1; if (this.pathOf !== e.plan.path) this.setPath(e.plan.path); this.path.geometry.setDrawRange(e.i * 6, Infinity);
+        this.m.egoTail.emissiveIntensity = (e.brake || Math.abs(e.v) < .1 ? 6 : 1) * .22; if (this.pathOf !== e.plan.path) this.setPath(e.plan.path); this.path.geometry.setDrawRange(e.i * 6, Infinity);
         const P = e.plan.path, bk = e.dir < 0; this.halo.position.set(e.x, .02, e.y); this.halo.rotation.y = -e.th; this.radar.rotation.y = -e.th + (bk ? Math.PI : 0); { const o = bk ? .1 : 2.6; this.radar.position.set(e.x + Math.cos(e.th) * o, .045, e.y + Math.sin(e.th) * o); } this.radar.visible = sen && e.stage !== 'done';
         this.chevs.forEach((o, i) => { const k = e.i + 38 + Math.round((i * 22 + (this.still ? 0 : now * 14 % 22))), q = P[k]; o.visible = !!q; if (q) { o.position.set(q.x, .05, q.y); o.rotation.y = -q.th + (q.dir < 0 ? Math.PI : 0); o.material.opacity = (1 - i / 5) * .8; } });
-        this.tag.visible = e.mode === 'in' && e.stage !== 'done'; if (this.tag.visible) { const s = e.stall, t = `${String.fromCharCode(65 + s.row)}${s.col + 1}  |  ${((P.length - e.i) * .1).toFixed(1)}m`; this.tag.position.set(s.x, 1.05, s.y + s.side * 2.2); if (t !== this.tagS && now - (this.tagAt || 0) > .15) { this.tagS = t; this.tagAt = now; const g = this.tagC.getContext('2d'); g.clearRect(0, 0, 512, 112); g.font = '600 58px "IBM Plex Sans KR","Noto Sans KR",sans-serif'; const w = g.measureText(t).width + 48; g.fillStyle = 'rgba(38,20,14,.78)'; g.beginPath(); g.roundRect((512 - w) / 2, 8, w, 96, 14); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 256, 58); this.tagT.needsUpdate = true; } }
+        this.tag.visible = e.mode === 'in' && e.stage !== 'done'; if (this.tag.visible) { const s = e.stall, t = `${String.fromCharCode(65 + s.row)}${s.col + 1}  |  ${((P.length - e.i) * .1).toFixed(1)}m`; this.tag.position.set(s.x, 1.05, s.y + s.side * 2.2); if (t !== this.tagS && now - (this.tagAt || 0) > .15) { this.tagS = t; this.tagAt = now; const g = this.tagC.getContext('2d'); g.clearRect(0, 0, 512, 112); g.font = '600 58px "Pretendard Variable","Noto Sans KR",sans-serif'; const w = g.measureText(t).width + 48; g.fillStyle = 'rgba(38,20,14,.78)'; g.beginPath(); g.roundRect((512 - w) / 2, 8, w, 96, 14); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 256, 58); this.tagT.needsUpdate = true; } }
         if (sen) {
           if (e.hits.length) { const a = this.fan.geometry.attributes.position; this.fan.material.uniforms.o.value.set(e.x + Math.cos(e.th) * 1.3, .028, e.y + Math.sin(e.th) * 1.3); a.setXYZ(0, e.x + Math.cos(e.th) * 1.3, .028, e.y + Math.sin(e.th) * 1.3); e.hits.forEach((h, i) => a.setXYZ(i + 1, h[0], .028, h[1])); a.needsUpdate = true; } else this.fan.visible = false;
           const at = (k, H) => e.hits.filter(h => h[2] === k).flatMap(h => H.map(y => [h[0], y, h[1]])); this.fill(this.pts, at(1, [.3, .5, .7, .9, 1.1])); this.fill(this.odd, at(2, [.3, .6, .9, 1.2]));
@@ -224,7 +239,7 @@
       if (this.cnt > 60 && this.avg > 40 && (this.tier || 0) < 3) { this.tier = (this.tier || 0) + 1; this.cnt = 0; if (this.tier === 1) this.resize(); else this.small = true; }
     }
     draw(p) {
-      const r = this.r, H = this.host.clientHeight; this.lid.visible = p.low; r.toneMappingExposure = p.low ? 1.12 : .72; this.flowM.uniforms.px.value = r.getPixelRatio(); this.site.visible = true; this.renderMirror(p);
+      const r = this.r, H = this.host.clientHeight; this.lid.visible = p.low; r.toneMappingExposure = p.low ? 1.6 : 1.25; this.flowM.uniforms.px.value = r.getPixelRatio(); this.site.visible = true; const k = Math.min(1, p.cam.position.distanceTo(this.tag.position) * .062); this.tag.scale.set(2.5 * k, .547 * k, 1); this.renderMirror(p);
       r.setViewport(p.x, H - p.y - p.h, p.w, p.h); r.setScissor(p.x, H - p.y - p.h, p.w, p.h); r.render(this.s, p.cam);
     }
     camera(p, e) {
@@ -235,7 +250,7 @@
       else {
         // 통로 안에서는 차 대신 통로 방향을 기준으로 잡아, 후진할 때도 화면이 휘둘리지 않는다
         const s = e && e.stall, ay = s ? L.aisles[s.aisle] : 0, inA = s && Math.abs(ez - ay) < L.aisle / 2 + 3 && ex > L.lane * .9 && ex < W - L.lane * .7, h = inA ? 0 : th, dx = Math.cos(h), dz = Math.sin(h); fov = 50;
-        if (p.id === 'drive') { const b = 7.4 * o.d + .4; eye = [clampX(ex - dx * b), 2.3, inA ? ay + (s.side > 0 ? 1.1 : -1.1) * .5 : ez - dz * b]; look = [ex + dx * 4, .75, inA ? ay : ez + dz * 4]; }
+        if (p.id === 'drive') { const b = 5.9 * o.d + .4; fov = 46; eye = [clampX(ex - dx * b), 2.05, inA ? ay - s.side * 1.5 : ez - dz * b]; look = [ex + dx * 3.4, .72, inA ? ay + s.side * .5 : ez + dz * 4]; }
         else { const b = 9 * o.d, tx = inA && e.mode === 'in' ? (ex + s.x) / 2 : ex + dx; eye = [clampX((inA ? Math.max(ex, e.mode === 'in' ? s.x : ex) : ex) + dx * b + (inA ? 0 : 0)), 2.55, inA ? ay + s.side * (L.aisle / 2 - .25) : ez + dz * b]; look = [tx, .5, inA ? ay - s.side * 1.4 : ez]; }
         if (inA && s) { const jump = p.lane !== s.aisle; p.lane = s.aisle; if (jump) p.eye = null; } else if (!inA) p.lane = -1;
       }
@@ -243,8 +258,8 @@
       c.fov = fov; c.aspect = asp; c.near = p.low ? .15 : 1; c.position.copy(p.eye); c.lookAt(p.look); c.updateProjectionMatrix(); c.updateMatrixWorld();
     }
     resize() {
-      const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; const d = Math.min(this.tier ? 1 : this.small ? 1.5 : 2, devicePixelRatio || 1); this.r.setPixelRatio(d); this.r.setSize(w, h); this.r.setScissor(0, 0, w, h); this.r.setClearColor('#3a474c', 1); this.r.clear();
-      const b = this.host.getBoundingClientRect(); let m = 1, n = 1; for (const p of this.panes) { const q = p.el.getBoundingClientRect(); Object.assign(p, { x: q.left - b.left, y: q.top - b.top, w: q.width, h: q.height }); m = Math.max(m, q.width); n = Math.max(n, q.height); } this.mirror.rt.setSize(Math.round(m * d * .5), Math.round(n * d * .5));
+      const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; const d = Math.min(this.tier ? 1 : this.small ? 1.5 : 2, devicePixelRatio || 1); this.r.setPixelRatio(d); this.r.setSize(w, h); this.r.setScissor(0, 0, w, h); this.r.setClearColor('#101213', 1); this.r.clear();
+      const b = this.host.getBoundingClientRect(); let m = 1, n = 1; for (const p of this.panes) { const q = p.el.getBoundingClientRect(); Object.assign(p, { x: Math.ceil(q.left - b.left), y: Math.ceil(q.top - b.top), w: Math.max(0, Math.floor(q.width) - 1), h: Math.max(0, Math.floor(q.height) - 1) }); m = Math.max(m, q.width); n = Math.max(n, q.height); } this.mirror.rt.setSize(Math.round(m * d * .5), Math.round(n * d * .5));
     }
     paneAt(ev) { const b = this.host.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top; return this.panes.find(p => p.w > 0 && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h); }
     pick(ev) {
