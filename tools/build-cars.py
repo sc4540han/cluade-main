@@ -36,7 +36,7 @@ def reduce(o, faces, small=0):
     if n <= faces: return
     # 법선 때문에 갈라진 정점을 먼저 붙여야 면을 줄여도 표면이 찢어지지 않는다
     import bmesh
-    b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=.9 if small else .02); b.to_mesh(o.data); b.free()
+    b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=.25 if small else .06); b.to_mesh(o.data); b.free()
     bpy.context.view_layer.objects.active = o; o.select_set(True)
     if o.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
     if small: islands(o, small)
@@ -44,6 +44,22 @@ def reduce(o, faces, small=0):
     if n <= faces: faces = n
     m = o.modifiers.new('d', 'DECIMATE'); m.ratio = faces / n; m.use_collapse_triangulate = True
     bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='d'); o.data.shade_smooth(); o.data.set_sharp_from_angle(angle=.61)
+def cull(B, through):  # 바깥에서 어느 방향으로도 보이지 않는 면을 지운다. through: 빛이 지나가는 재질
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    V, F = [], []
+    for k, o in B.items():
+        if k in through: continue
+        at = len(V); V += [v.co[:] for v in o.data.vertices]; F += [[at + i for i in p.vertices] for p in o.data.polygons]
+    T = BVHTree.FromPolygons(V, F); D = []
+    for i in range(40):
+        z = 1 - 1.35 * (i + .5) / 40; a = i * 2.39996; q = (1 - z * z) ** .5; D.append(Vector((q * np.cos(a), q * np.sin(a), z)))
+    for k, o in B.items():
+        b = bmesh.new(); b.from_mesh(o.data); kill = []; n = len(b.faces)
+        for f in b.faces:
+            c = f.calc_center_median(); d0 = sorted(D, key=lambda d: -abs(d.dot(f.normal)))[:26]
+            if all(T.ray_cast(c + d * .08, d)[0] is not None for d in d0): kill.append(f)
+        bmesh.ops.delete(b, geom=kill, context='FACES'); b.to_mesh(o.data); b.free(); print('# cull', k, n, '->', n - len(kill))
 def grab(o, uv=False):
     me = o.data; me.calc_loop_triangles(); L = len(me.loops)
     co = np.empty(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
@@ -93,7 +109,7 @@ def x5():
     return {k: join(v) for k, v in B.items()}
 S = 4.4 / 4.935 * .01  # 원본은 cm. 전장 4.4 m로 줄인다
 LOD0 = dict(paint=46000, trim=17000, gloss=9000, chrome=12000, cabin=15000, glass=4000, dark=3000, lens=4000, head=2500, tail=5000)
-LOD1 = dict(paint=8000, trim=3000, gloss=1300, chrome=1500, glass=700, dark=350, lens=300, head=260, tail=700, plate=80)
+LOD1 = dict(paint=13000, trim=7000, gloss=4500, chrome=5500, glass=700, dark=500, lens=900, head=260, tail=700, plate=80)
 def wheels():
     a = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=G05 + '/meshes/Wheels/O_G05_Wheels.gltf'); W = {}
     for o in [o for o in bpy.data.objects if o not in a and o.type == 'MESH']:
@@ -102,6 +118,7 @@ def wheels():
 AX = None
 for name, lod in (('ego', LOD0), ('x5', LOD1)):
     B = x5(); W = wheels()
+    cull({k: o for k, o in B.items() if k in lod}, ('lens',) if name == 'x5' else ('lens', 'glass'))
     allp = np.concatenate([grab(o)[0] for o in B.values()]); lo, hi = allp.min(0), allp.max(0); R = grab(W['tyre'])[0]; r = float((R[:, 2].max() - R[:, 2].min()) / 2)
     print('# box', lo, hi, 'r', r)
     fx = float(lo[0]) + 87.0; WB = 297.5; rx = fx + WB  # G05 제원: 앞 오버행 87 cm, 축간거리 297.5 cm
@@ -109,7 +126,7 @@ for name, lod in (('ego', LOD0), ('x5', LOD1)):
     if name == 'ego': meta['r'] = r * S; meta['axles'] = [dx, dx + WB * S]
     for k, o in B.items():
         if k in lod or name == 'ego':
-            reduce(o, lod.get(k, 1e9), 14 if name == 'x5' and k in ('trim', 'gloss', 'chrome') else 0); p, n, _ = grab(o); emit(name, k, T(p), N(n))
+            reduce(o, lod.get(k, 1e9), 9 if name == 'x5' and k in ('trim', 'gloss', 'chrome') else 0); p, n, _ = grab(o); emit(name, k, T(p), N(n))
     for k, o in W.items():
         if name == 'x5': 
             if k not in ('tyre', 'rim'): continue

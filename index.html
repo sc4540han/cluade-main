@@ -77,7 +77,7 @@ section{padding:clamp(48px,7vw,104px) clamp(16px,5vw,80px)}
 <section class="paper"><h2 id="cmpT"></h2><div class="plans" id="plans"></div></section>
 <section><div class="two"><div><h2>책의 구성이 차 안에서 하는 일</h2><dl class="book" id="map"></dl></div><div><h2>차량의 판단 기록</h2><ol id="log"></ol></div></div>
 <p class="note">『자율주행차량 기술 입문』(행키 샤프리)의 공개된 장 제목과 소개를 바탕으로 구성했습니다. 본문을 인용한 것은 아니며, 세부 알고리즘은 자율주차에 널리 쓰이는 방법으로 구현했습니다. ‘사람 기준’은 일반형 칸 2.5 m × 5.0 m, 직각주차 통로 6.0 m입니다. AI 고밀도 배치는 연구용 가정이며 현행 주차장 설치 기준을 충족하지 않습니다. 최적 배치 찾기는 칸 폭 2.1 m 이상만 검사합니다. 기둥 구조, 경사로, 보행 통로, 소방 기준은 계산에 넣지 않았습니다.</p>
-<p class="note">3D 자산: <a href="https://github.com/bmwcarit/digital-car-3d">digital-car-3d (G05)</a> © BMW Car IT, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko">CC BY 4.0</a> (엠블럼을 빼고 축소·경량화). <a href="https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> © Comrade1280, CC BY 4.0 (크기와 도장색 변경). 이 시뮬레이터는 BMW와 관련이 없습니다. <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan">Cesium Man</a> © Cesium, CC BY 4.0. 덮개 씌운 차, 종이 상자, 콘크리트 재질, 주차장 조명 이미지는 <a href="https://polyhaven.com">Poly Haven</a> (CC0).</p></section>
+<p class="note">3D 자산: <a href="https://github.com/bmwcarit/digital-car-3d">digital-car-3d (G05)</a> © BMW Car IT, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko">CC BY 4.0</a> (엠블럼을 빼고 축소·경량화). <a href="https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> © Comrade1280, CC BY 4.0 (크기와 도장색 변경). 이 시뮬레이터는 BMW와 관련이 없습니다. <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan">Cesium Man</a> © Cesium, CC BY 4.0. 덮개 씌운 차, 종이 상자, 소화기, CCTV, 콘크리트 재질, 주차장 조명 이미지는 <a href="https://polyhaven.com">Poly Haven</a> (CC0).</p></section>
 <script src="js/core.js"></script>
 <script>
 {
@@ -167,7 +167,7 @@ function wire(){
   };
 }
 // 모델과 재질을 차례로 불러온 뒤 3D 화면을 연다
-const FILES=[['assets/font.js','글꼴'],['js/three.bundle.js','3D 엔진'],['assets/textures.js','콘크리트 재질과 조명'],['assets/cars.js','차량 모델'],['assets/person.js','보행자 모델'],['assets/box.js','장애물 모델'],['js/scene.js','장면']];
+const FILES=[['assets/font.js','글꼴'],['js/three.bundle.js','3D 엔진'],['assets/textures.js','콘크리트 재질과 조명'],['assets/cars.js','차량 모델'],['assets/person.js','보행자 모델'],['assets/box.js','장애물 모델'],['assets/props.js','소품'],['js/garage.js','주차장'],['js/scene.js','장면']];
 const load=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error(u+' 불러오기 실패'));document.head.append(s)});
 async function open3D(){
   const b=$('badge');

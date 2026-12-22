@@ -7,6 +7,7 @@
 | cars.js | [Covered Car](https://polyhaven.com/a/covered_car) | Poly Haven | CC0 | 형식 변환 |
 | person.js | [Cesium Man](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan) | Cesium | CC BY 4.0, Cesium 상표 별도 | 크기 조정, 단색 재질 |
 | box.js | [Cardboard Box 01](https://polyhaven.com/a/cardboard_box_01) | Poly Haven | CC0 | 텍스처 축소 |
+| props.js | [Korean Fire Extinguisher 01](https://polyhaven.com/a/korean_fire_extinguisher_01), [Security Camera 01](https://polyhaven.com/a/security_camera_01) | Poly Haven | CC0 | 면 수와 텍스처 축소 |
 | textures.js | [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001), [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008), [Skylit Garage](https://polyhaven.com/a/skylit_garage) | Poly Haven | CC0 | 크기 축소, 색 보정 |
 | font.js | [Pretendard](https://github.com/orioncactus/pretendard) | 길형진 | SIL OFL 1.1 | 쓰는 글자만 추림 |
 

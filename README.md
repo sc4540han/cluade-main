@@ -5,6 +5,7 @@
 
 - `js/core.js`: 배치 생성, Hybrid A* + Dubins 경로 계획, 라이다, 확장 칼만 필터, 경로 추종, 비상 정지
 - `index.html`: 화면과 조작
+- `js/garage.js`: 주차장 맵 (구역 색, 벽 그래픽, 조명, 안내판, 설비)
 - `js/scene.js`: 3D 장면 (three.js r160). 등각, 평면, 운전자, 반대 방향 네 화면을 캔버스 하나에 나눠 그린다
 - `assets/`: 차량·보행자·재질 (출처와 라이선스는 `assets/CREDITS.md`), `tools/`: 자산 가공 스크립트
 - `test/run.js`: 엔진 테스트 (`node test/run.js`, 하나만 실행하려면 `node test/run.js dense`)
