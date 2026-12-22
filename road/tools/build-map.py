@@ -58,11 +58,11 @@ for c in CR.values():
     P = c['P']; c['e'] = [0, 0]
     for k, (p, q) in enumerate(((P[0], P[1]), (P[-1], P[-2]))):
         d = math.dist(p, q); u = ((p[0] - q[0]) / d, (p[1] - q[1]) / d); best = (1e9, 0)
-        for i in range(17):
-            t = i * .25; m = sum(cars.contains(Point(p[0] + u[0] * t - u[1] * o, p[1] + u[1] * t + u[0] * o)) for o in (-1.4, -.7, 0, .7, 1.4))
+        for i in range(25):
+            t = i * .25; m = sum(cars.contains(Point(p[0] + u[0] * t - u[1] * o, p[1] + u[1] * t + u[0] * o)) for o in (-.8, -.4, 0, .4, .8))
             if m < best[0]: best = (m, t)
             if m == 0: break
-        c['bad'] = c.get('bad') or best[0] > 1; t = best[1]; c['e'][k] = t; r = (p[0] + u[0] * t, p[1] + u[1] * t); P = ([r] + P[1:]) if k == 0 else (P[:-1] + [r])
+        c['bad'] = c.get('bad') or best[0] > 0; t = best[1]; c['e'][k] = t; r = (p[0] + u[0] * t, p[1] + u[1] * t); P = ([r] + P[1:]) if k == 0 else (P[:-1] + [r])
     c['P'] = P
 crs = list(CR); ci = {c: i for i, c in enumerate(crs)}; cj = collections.defaultdict(list)
 for c in crs: cj[c[1:c.rindex('_c')]].append(ci[c])
@@ -212,5 +212,5 @@ D = dict(id=A, title=AREAS[A]['title'], size=[r1(HX), r1(HY)], edges=[dict(n=e['
     links=[[l['a'], l['b'], l['d'], list(J).index(l['j']), flat(l['P']), l.get('foe', []), l.get('cross', []), [[o, r1(s)] for o, s in l.get('sib', [])]] for l in links], cross=[[flat(CR[c]['P']), CR[c]['w'], [ei[x] for x in CR[c]['over'] if x in ei], CR[c]['e']] for c in crs],
     sig=[dict(j=list(J).index(s['j']), ph=s['ph']) for s in sig], walks=[[flat(w['P']), w['w'], w['c']] for w in walks], hubs=hubs, asphalt=polys(asphalt), walk=polys(walkway), bld=B, park=polys(park, 8), water=polys(water, 8), sand=polys(sand, 8), stops=stops, hump=hump)
 os.makedirs(out, exist_ok=True); t = json.dumps(D, ensure_ascii=False, separators=(',', ':')); open(f'{out}/map-{A}.js', 'w').write(f'(self.MAPS=self.MAPS||{{}}).{A}={t};\n')
-print(A, len(t) // 1024, 'KB', '차로', len(lanes), '연결', len(links), '신호', len(sig), '횡단보도', len(crs), '건물', len(B), dict(stat), '정류장', len(stops), '방지턱', len(hump), '학교 앞', len(sch), '학교', [n for _, n in schools])
+print('못 건너는 횡단보도', sum(1 for c in CR.values() if c.get('bad')), end=' '); print(A, len(t) // 1024, 'KB', '차로', len(lanes), '연결', len(links), '신호', len(sig), '횡단보도', len(crs), '건물', len(B), dict(stat), '정류장', len(stops), '방지턱', len(hump), '학교 앞', len(sch), '학교', [n for _, n in schools])
 if A == 'gangnam': print([[(len(p['g']), len(p['w']), p['t']) for p in s['ph']] for s in sig])

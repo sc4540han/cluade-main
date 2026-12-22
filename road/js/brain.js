@@ -15,7 +15,7 @@
       x[0] = clamp(e.lat * 1.5, -2, 2); x[1] = clamp(e.he * 4, -2, 2); x[2] = v / 14; x[3] = clamp(Math.tan(e.steer) / CAR.wb / K, -2, 2);
       x[4] = clamp(q.k / K, -1.5, 1.5); x[5] = clamp(at(v * .35 + 1.5).k / K, -1.5, 1.5); x[6] = clamp(at(v * .8 + 4).k / K, -1.5, 1.5); x[7] = clamp(at(v * 1.5 + 9).k / K, -1.5, 1.5);
       x[8] = clamp((v - q.v) / 4, -2, 2); x[9] = clamp((v - at(v * .3).u) / 4, -2, 2);
-      const rem = Math.max(0, (Math.min(e.gate === undefined ? 1e9 : e.gate, n - 1) - i) * DS - F); x[10] = 1 - Math.min(1, rem / 8); x[11] = 1 - Math.min(1, rem / 45); x[12] = clamp((v - Math.sqrt(3.2 * rem)) / 4, -2, 1.5);
+      const rem = Math.max(-1.6, (Math.min(e.gate === undefined ? 1e9 : e.gate, n - 1) - i) * DS - F), soft = 1 + v * .25; x[10] = 1 - Math.min(1, rem / 8); x[11] = 1 - Math.min(1, rem / 45); x[12] = clamp((v - Math.sqrt(3.2 * Math.max(0, rem))) / soft + Math.max(0, -rem) * .5, -2, 2); // 정지선을 넘었으면 1보다 커져 더 세게 멈추게 한다
       for (let k = 13; k < 24; k++) x[k] = 0; let gap = 60, lv = 0; e.lead = null; let hit = 60, top = 0; e.seen = null;
       const lim = Math.min(n, i + 150), c = Math.cos(s.th), z = Math.sin(s.th);
       for (const m of list) {
@@ -47,6 +47,7 @@
     }
     function task(R, r, busy, full) {
       const P = R.P, n = P.length, L = full ? n - 8 : Math.min(n - 8, 150 + Math.floor(r() * 260)), a = full ? 8 : 8 + Math.floor(r() * Math.max(1, n - L - 8)), t = { P, a, b: Math.min(n - 6, a + L), v: full || r() < .3 ? 0 : r() * Math.min(P[a].u, P[a].v), dx: (r() - .5) * .4, dt: (r() - .5) * .06, gates: [], cars: [], peds: [], seed: r() * 1e9 };
+      if (!full && r() < .14) { t.dt = (r() - .5) * 1; t.v = Math.min(t.v, 1.5); t.dx = (r() - .5) * 1.2; } // 비뚤게 선 채로 출발하기
       for (const s of R.stop) if (s > a + 16 && s < t.b && r() < .55) t.gates.push({ i: s, t: r() < .3 ? 15 + r() * 25 : r() * 14, back: r() < .25 ? 1 : 0 });
       if (r() < .3) t.gates.push({ i: a + 40 + Math.floor(r() * 160), t: 1 + r() * 8 });
       if (r() < .55 * busy) { const g = 14 + r() * r() * 70; t.cars.push({ s: a + g / DS, v: r() < .3 ? 0 : r() * P[Math.min(n - 1, a + 30)].u, hl: r() < .15 ? 5.5 : 2.3, hw: r() < .15 ? 1.25 : .92, sp: 4 + r() * 10, stop: 2 + r() * 10, hold: r() < .6 ? 1 + r() * 6 : 0, hard: r() < .25, out: a + 60 + r() * 400, off: (r() - .5) * .3 }); if (r() < .2) Object.assign(t.cars[t.cars.length - 1], { hl: 1.05, hw: .38, off: .7 }); }
@@ -81,7 +82,7 @@
         if (e.gate < 1e9) run_ = Math.max(run_, (e.i - e.gate) * DS + F); dev += Math.min(1, Math.abs(e.lat)); far = Math.max(far, Math.abs(e.lat) - .15); jerk += Math.abs(e.a - pa); pa = e.a; over += Math.max(0, e.v - P[e.i].u - .4); n++; if (e.gap < 60 && e.v > 2) tail += Math.max(0, .9 - e.gap / e.v);
         if (e.v < .5 && ((e.gate - e.i) * DS - F < 3.5 || e.gap < 6 || e.seen && e.seen.on && e.seen.d < 7)) wait += 2 * DT;
       }
-      const go = Math.min(1, (e.i - t.a) / (t.b - t.a)), score = go * 1.3 + (res === 'ok' ? 1.7 : 0) - (res === 'person' ? 1.8 + hitV * .12 : res === 'crash' ? 1.1 + hitV * .1 : res === 'lost' ? .9 : res === 'slow' ? .6 : 0) - 1.3 * Math.min(1.8, Math.max(0, run_ - .1)) - 1.1 * dev / Math.max(1, n) - 1.1 * strict * Math.min(1, far) - .35 * (T - wait * .85) / cap - .12 * strict * jerk / Math.max(1, n) - .5 * over / Math.max(1, n) - .25 * tail / Math.max(1, n);
+      const go = Math.min(1, (e.i - t.a) / (t.b - t.a)), score = go * 1.3 + (res === 'ok' ? 1.7 : 0) - (res === 'person' ? 1.8 + hitV * .12 : res === 'crash' ? 1.1 + hitV * .1 : res === 'lost' ? .9 : res === 'slow' ? .6 : 0) - 1.5 * Math.min(1.8, Math.max(0, run_ + .1)) - 1.1 * dev / Math.max(1, n) - 1.1 * strict * Math.min(1, far) - .35 * (T - wait * .85) / cap - .12 * strict * jerk / Math.max(1, n) - .5 * over / Math.max(1, n) - .25 * tail / Math.max(1, n);
       return { score, res, T, len: go * len, dev: dev / Math.max(1, n), run: run_, hitV };
     }
     // ---------- 진화 전략 ----------
