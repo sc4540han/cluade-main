@@ -14,3 +14,12 @@
 
 아이콘은 [Lucide](https://lucide.dev)(ISC)입니다. BMW는 BMW AG의 상표이며 이 프로젝트는 BMW와 관련이 없습니다.
 `js/three.bundle.js`는 [three.js](https://threejs.org) r160(MIT)과 GLTFLoader를 묶은 파일입니다. 차량은 `tools/build-cars.py`(Blender 5.3, `pip install bpy`)로 만듭니다.
+
+## 한국 도로 자율주행 (`road/`)
+
+| 파일 | 원본 | 저작자 | 라이선스 | 바꾼 점 |
+|---|---|---|---|---|
+| road/assets/map-*.js | [Overture Maps](https://overturemaps.org) 2026-12-16.0 (교통, 건물, 시설, 토지) | © OpenStreetMap contributors, Overture Maps Foundation | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | 세 구역만 잘라 단순화. 차로, 신호, 횡단보도, 빠진 건물 높이는 추정해 더함. 이 파일들도 ODbL로 배포 |
+| road/assets/font.js | [Pretendard](https://github.com/orioncactus/pretendard) 1.3.9 | 길형진 | SIL OFL 1.1 | 쓰는 글자만 추림 |
+
+차로 단위 도로망은 [Eclipse SUMO](https://eclipse.dev/sumo/) 1.29.0의 netconvert(EPL 2.0)로 만들었으며, 도구 자체는 저장소에 넣지 않았습니다. 차량, 보행자, 나무, 재질은 위 표의 `assets/`를 함께 씁니다.
