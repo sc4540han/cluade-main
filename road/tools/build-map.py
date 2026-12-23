@@ -142,9 +142,9 @@ for c in root.iter('connection'):
     f, t = f"{c.get('from')}_{c.get('fromLane')}", f"{c.get('to')}_{c.get('toLane')}"
     for x, y in ((f, t), (t, f)):
         if x in wi and y.rsplit('_', 1)[0] in WA and wi[x] not in hub[y.rsplit('_', 1)[0]]: hub[y.rsplit('_', 1)[0]].append(wi[x])
-hubs = []
+hubs = []; core = cars.buffer(-.75)
 for h, l in hub.items():
-    g = Polygon(WA[h]).buffer(.6); core = cars.buffer(-.75); c = Polygon(WA[h]).centroid; m = [[w, 0 if g.distance(Point(walks[w]['P'][0])) < g.distance(Point(walks[w]['P'][-1])) else 1] for w in l]
+    g = Polygon(WA[h]).buffer(.6); c = Polygon(WA[h]).centroid; m = [[w, 0 if g.distance(Point(walks[w]['P'][0])) < g.distance(Point(walks[w]['P'][-1])) else 1] for w in l]
     for a, p in enumerate(m): # 차도를 가로지르지 않고 걸어갈 수 있는 짝만 잇는다
         for q in m[a + 1:]:
             x, y = walks[p[0]]['P'][-p[1]], walks[q[0]]['P'][-q[1]]
@@ -183,7 +183,7 @@ def area(y, want):
     for s in load(y):
         if want(s) and s['geometry']['type'] in ('Polygon', 'MultiPolygon'):
             g = shape(s['geometry'])
-            for p in (g.geoms if hasattr(g, 'geoms') else [g]): o.append((Polygon([xy(c) for c in p.exterior.coords]).buffer(0).intersection(frame.buffer(500 if y == 'water' else 0)), (s.get('names') or {}).get('primary') or ''))
+            for p in (g.geoms if hasattr(g, 'geoms') else [g]): o.append((Polygon([xy(c) for c in p.exterior.coords], [[xy(c) for c in h.coords] for h in p.interiors]).buffer(0).intersection(frame.buffer(500 if y == 'water' else 0)), (s.get('names') or {}).get('primary') or ''))
     return [q for q in o if not q[0].is_empty]
 park = unary_union([p for p, _ in area('land_use', lambda s: s.get('class') in ('park', 'garden', 'grass', 'recreation_ground'))] + [p for p, _ in area('land', lambda s: s.get('subtype') in ('forest', 'grass', 'shrub') or s.get('class') in ('wood', 'forest', 'grass', 'scrub'))]).difference(solid).simplify(.4)
 water = unary_union([p for p, _ in area('water', lambda s: True)]).difference(solid).simplify(.4); sand = unary_union([p for p, _ in area('land', lambda s: s.get('class') in ('beach', 'sand'))] or [Polygon()]).difference(solid).simplify(.4)

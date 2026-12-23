@@ -3,7 +3,8 @@ parquet 끝부분의 통계로 구역에 걸리는 행 묶음만 읽는다."""
 import sys, os, json, re, urllib.request, concurrent.futures as cf, time
 import pyarrow.parquet as pq, pyarrow as pa, shapely.wkb
 B = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/'; REL = 'release/2026-12-16.0/'
-AREAS = {'gangnam': (127.0215, 37.4935, 127.0345, 37.5025), 'gwanghwamun': (126.9715, 37.5655, 126.9845, 37.5765), 'haeundae': (129.1535, 35.1555, 129.1705, 35.1675)}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from areas import AREAS as _A
+AREAS = {k: v['box'] for k, v in _A.items() if not os.path.exists(f"{sys.argv[1] if len(sys.argv) > 1 else '.'}/{k}-building.json")} # 이미 받은 구역은 건너뛴다
 SETS = [('transportation', 'segment'), ('transportation', 'connector'), ('buildings', 'building'), ('base', 'infrastructure'), ('base', 'land_use'), ('base', 'water'), ('base', 'land')]
 def get(u, a=None, b=None):
     for k in range(5):

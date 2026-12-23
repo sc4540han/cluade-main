@@ -38,7 +38,7 @@ for s in load('segment'):
         if not (inside(P[0]) and inside(P[-1])) or c['connector_id'] == d['connector_id']: continue
         ln, v, w = LANES[s['class']]; key = name if name in NAMED[A] and s['class'] in ('primary', 'secondary', 'tertiary') else None; bus = 0
         if key: ln, v, w, bus = NAMED[A][key]
-        n = 1 if link else (ln if one else max(1, ln // 2) if key or s['class'] in ('primary', 'secondary') else 1)
+        n = 1 if link else ((max(2, ln // 2) if s['class'] in ('primary', 'secondary') else 1) if one else max(1, ln // 2) if key or s['class'] in ('primary', 'secondary') else 1)
         if key and one: n = max(1, ln // 2) # 분리 도로: 한 방향 몫
         if link: v, bus, w = 30, 0, 3.2
         mid = (P[0][0] + P[-1][0]) / 2, (P[0][1] + P[-1][1]) / 2
