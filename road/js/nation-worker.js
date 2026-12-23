@@ -1,5 +1,5 @@
 /* 전국 자료를 다루는 작업 스레드: 조각 읽기, 길찾기, 도로망 만들기, 풍경 정점 만들기를 화면과 따로 한다 */
-importScripts('core.js', 'nation.js', 'netgen.js', 'guide.js', 'cells.js', 'hway.js');
+importScripts('core.js', 'nation.js', 'netgen.js', 'hway.js', 'guide.js', 'cells.js');
 const DIR = '../assets/kr/', io = { text: async f => { for (let k = 0; ; k++) try { const r = await fetch(DIR + f); if (!r.ok) throw new Error(r.status); return await r.text(); } catch (e) { if (k > 3) throw new Error('지도 조각을 읽지 못했습니다: ' + f); await new Promise(q => setTimeout(q, 400 * (k + 1))); } }, inflate: async s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } };
 const G = new Guide(io), CL = new Cells(G.N, G.gen); let chain = Promise.resolve();
 const bufs = o => { const s = new Set(); const go = v => { if (ArrayBuffer.isView(v)) s.add(v.buffer); else if (Array.isArray(v) && v.length < 9) v.forEach(go); }; for (const k in o) go(o[k]); return [...s]; };

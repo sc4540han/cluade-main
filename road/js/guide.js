@@ -2,14 +2,14 @@
    작업 스레드와 node 시험에서 같은 코드를 쓴다. */
 (function (root) {
   'use strict';
-  const make = function (Nation, Gen, C) {
+  const make = function (Nation, Gen, C, Hway) {
     const { TS } = Nation, clean = s => s && /[가-힣]/.test(s) && !/(터널|교|교차로|나들목|IC|JC)$/.test(s) ? s : '';
     class Guide {
       constructor(io) { this.N = new Nation(io); this.gen = new Gen(this.N); this.sent = new Set(); }
       async open() { await this.N.open(); return this; }
       near(x, y) { return this.N.near(x, y, 900).then(q => q || this.N.near(x, y, 6000)).then(q => q || this.N.near(x, y, 16000)); /* 산꼭대기를 골라도 가장 가까운 길로 */ }
       async plan(A, B, peek) { // 길을 찾고 화면에 쓸 요약을 만든다. peek이면 달리던 길은 건드리지 않는다
-        const r = await this.N.route(A, B); if (r.err) return r; if (!peek) this.r = r; const S = r.steps, runs = []; for (let i = 0; i < S.length; i++) if (S[i].cl === 0) { let j = i; while (j + 1 < S.length && S[j + 1].cl === 0) j++; const j0 = j; let k = i; while (k < j && S[k].link) k++; while (j > k && S[j].link) j--; /* 들고 나는 연결로는 시내 도로망에서 달린다 */ const len = S[j].S + S[j].len - S[k].S; if (len > 3500 && !S[k].link) runs.push({ i: k, j, a: S[k].S, b: S[j].S + S[j].len }); i = j0; } r.runs = runs;
+        const r = await this.N.route(A, B); if (r.err) return r; if (!peek) this.r = r; const S = r.steps, runs = [], bend = S.map(() => false); if (S.some(s => s.cl === 0 && s.link)) { await Hway.open(this); for (let i = 0; i < S.length; i++) if (S[i].cl === 0 && S[i].link) { let j = i; while (j + 1 < S.length && S[j + 1].cl === 0 && S[j + 1].link) j++; if (Hway.tight(this, S.slice(i, j + 1))) bend.fill(true, i, j + 1); i = j; } } for (let i = 0; i < S.length; i++) if (S[i].cl === 0 && !bend[i]) { let j = i; while (j + 1 < S.length && S[j + 1].cl === 0 && !bend[j + 1]) j++; const j0 = j; let k = i; while (k < j && S[k].link) k++; while (j > k && S[j].link) j--; /* 들고 나는 연결로는 시내 도로망에서 달린다 */ const len = S[j].S + S[j].len - S[k].S; if (len > 3500 && !S[k].link) runs.push({ i: k, j, a: S[k].S, b: S[j].S + S[j].len }); i = j0; } r.runs = runs;
         const G = this.N.G, line = [[A.x, A.y, 0]], nm = []; for (const s of S) { if (s.g !== undefined) { const k = s.rev ? G.a[s.g] : G.b[s.g]; line.push([G.x[k], G.y[k], s.S + s.len]); } const n = clean(s.nm); if (n && s.len > 60 && (!nm.length || nm[nm.length - 1][1] !== n)) nm.push([s.S, n]); } line.push([B.x, B.y, r.len]);
         if (!peek) { const act = S.filter(s => s.e); for (const s of S) if (s.g !== undefined && s.cl === 0) { const u = runs.find(q => s.S >= q.a && s.S < q.b); if (u && s.S > u.a + 120) continue; for (const q of await this.N.expand(s) || []) if (!u || q.S < u.a + 120) act.push(q); } /* 고속도로 들머리와 짧은 고속도로 토막은 시내 도로망에도 넣는다 */ this.gen.setRoute(act); this.sent.clear(); } return { len: r.len, t: r.t, runs: runs.map(u => ({ a: u.a, b: u.b })), line, names: nm, from: A.name || CLSK[A.cls], to: B.name || CLSK[B.cls], end: [B.x, B.y] };
       }
@@ -38,5 +38,5 @@
     }
     const CLSK = { residential: '주택가 길', service: '이름 없는 길', track: '농로', unclassified: '마을길', living_street: '생활도로' }; Guide.clean = clean; return Guide;
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = make(require('./nation.js'), require('./netgen.js'), require('./core.js')); else root.Guide = make(root.Nation, root.Gen, root.RC);
+  if (typeof module !== 'undefined' && module.exports) module.exports = make(require('./nation.js'), require('./netgen.js'), require('./core.js'), require('./hway.js')); else root.Guide = make(root.Nation, root.Gen, root.RC, root.Hway);
 })(typeof self !== 'undefined' ? self : this);
