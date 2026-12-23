@@ -20,6 +20,8 @@
 | 파일 | 원본 | 저작자 | 라이선스 | 바꾼 점 |
 |---|---|---|---|---|
 | road/assets/map-*.js | [Overture Maps](https://overturemaps.org) 2026-12-16.0 (교통, 건물, 시설, 토지) | © OpenStreetMap contributors, Overture Maps Foundation | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | 세 구역만 잘라 단순화. 차로, 신호, 횡단보도, 빠진 건물 높이는 추정해 더함. 이 파일들도 ODbL로 배포 |
+| road/assets/hw-*.js | Overture Maps 2026-12-16.0 (교통), [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) | © OpenStreetMap contributors, Overture Maps Foundation; Tilezen/Mapzen (SRTM 등 공개 고도 자료) | ODbL 1.0; Terrain Tiles 출처 표시 | 한 노선만 골라 20 m 간격으로 다시 찍음. 지형은 100 m마다 단면으로 줄임. 차로 수는 추정 |
+| road/assets/korea.js | Terrain Tiles | Tilezen/Mapzen | 출처 표시 | 고도로 음영 그림을 만듦 |
 | road/assets/font.js | [Pretendard](https://github.com/orioncactus/pretendard) 1.3.9 | 길형진 | SIL OFL 1.1 | 쓰는 글자만 추림 |
 
 차로 단위 도로망은 [Eclipse SUMO](https://eclipse.dev/sumo/) 1.29.0의 netconvert(EPL 2.0)로 만들었으며, 도구 자체는 저장소에 넣지 않았습니다. 차량, 보행자, 나무, 재질은 위 표의 `assets/`를 함께 씁니다.

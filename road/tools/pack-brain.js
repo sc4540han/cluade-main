@@ -1,2 +1,4 @@
 // 학습 결과(tools/brain.json)와 도로 시험 결과(tools/bench.json)를 페이지가 읽는 assets/brain.js로 묶는다
-const fs = require('fs'), p = require('path'), D = __dirname, b = JSON.parse(fs.readFileSync(p.join(D, 'brain.json'))), f = p.join(D, 'bench.json'); if (fs.existsSync(f)) b.bench = JSON.parse(fs.readFileSync(f)); fs.writeFileSync(p.join(D, '../assets/brain.js'), 'self.BRAIN=' + JSON.stringify(b) + ';\n');
+const fs = require('fs'), p = require('path'), D = __dirname, b = JSON.parse(fs.readFileSync(p.join(D, 'brain.json'))), f = p.join(D, 'bench.json'); if (fs.existsSync(f)) b.bench = JSON.parse(fs.readFileSync(f)); { const q = p.join(D, 'bench-hw.json'); if (fs.existsSync(q)) b.hw = JSON.parse(fs.readFileSync(q)); } fs.writeFileSync(p.join(D, '../assets/brain.js'), 'self.BRAIN=' + JSON.stringify(b) + ';\n');
+
+const hf = p.join(D, 'brain-hw.json'), hb = p.join(D, 'bench-hw.json'); if (fs.existsSync(hf)) { const h = JSON.parse(fs.readFileSync(hf)); if (fs.existsSync(hb)) h.bench = JSON.parse(fs.readFileSync(hb)); fs.writeFileSync(p.join(D, '../assets/brain-hw.js'), 'self.BRAINH=' + JSON.stringify(h) + ';\n'); }

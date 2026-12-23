@@ -2,8 +2,8 @@
    seg: 차로(0 ~ L-1)와 교차로 안 연결 경로(L ~)를 같은 방식으로 다룬다. 화면, 학습기, 테스트가 함께 쓴다. */
 (function (root) {
   'use strict';
-  const make = function () {
-    const CAR = { wb: 2.65, front: 3.5, rear: .9, w: 1.86, maxSteer: .58 }, DS = .5; // 뒷바퀴 축이 기준점
+  const make = function make(cfg = {}) { // cfg.hw: 고속도로용(점 간격 1 m, 멀리 본다)
+    const CAR = { wb: 2.65, front: 3.5, rear: .9, w: 1.86, maxSteer: .58 }, DS = cfg.hw ? 1 : .5; // 뒷바퀴 축이 기준점
     const clamp = (x, a, b) => x < a ? a : x > b ? b : x, wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
     const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     const gauss = r => Math.sqrt(-2 * Math.log(1 - r() || 1e-12)) * Math.cos(6.283185 * r());
@@ -60,11 +60,11 @@
         for (let q = 0, a = Math.max(3, from - 18); q < 160; q++) { let any = false; for (let i = a; i < n - 3; i++) { const u = P[i - 3], m = P[i], w = P[i + 3], t = Math.abs(wrap(Math.atan2(w.y - m.y, w.x - m.x) - Math.atan2(m.y - u.y, m.x - u.x))); if (t > .155 * 3 * DS) { any = true; for (let j = Math.max(a, i - 5); j < Math.min(n - 1, i + 6); j++) { P[j].x += (P[j - 1].x + P[j + 1].x - 2 * P[j].x) * .25; P[j].y += (P[j - 1].y + P[j + 1].y - 2 * P[j].y) * .25; } } } if (!any) break; }
         for (let i = Math.max(0, from - 24); i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; P[i].th = Math.atan2(b.y - a.y, b.x - a.x); }
         for (let i = Math.max(0, from - 28); i < n; i++) { const a = P[Math.max(0, i - 3)], b = P[Math.min(n - 1, i + 3)], d = Math.hypot(b.x - a.x, b.y - a.y); P[i].k = d > .1 ? wrap(b.th - a.th) / d : 0; }
-        for (let i = Math.max(0, from - 110); i < n; i++) P[i].u = Math.min(P[i].v, Math.sqrt(1.9 / (Math.abs(P[i].k) + 1e-4))); // 굽은 곳에서는 옆으로 1.9 m/s²까지
-        for (let i = n - 2; i >= Math.max(0, from - 200); i--) P[i].u = Math.min(P[i].u, Math.sqrt(P[i + 1].u ** 2 + 2 * 1.4 * DS)); return this;
+        for (let i = Math.max(0, from - 110); i < n; i++) P[i].u = Math.min(P[i].v, Math.sqrt(1.9 / (Math.abs(P[i].k) + (cfg.hw ? 1e-5 : 1e-4)))); // 굽은 곳에서는 옆으로 1.9 m/s²까지
+        for (let i = n - 2; i >= Math.max(0, from - (cfg.hw ? 420 : 200)); i--) P[i].u = Math.min(P[i].u, Math.sqrt(P[i + 1].u ** 2 + 2 * (cfg.hw ? 1.1 : 1.4) * DS)); return this;
       }
     }
-    return { CAR, DS, clamp, wrap, rng, gauss, kmax, box, distBox, overlap, smooth, Net, Path };
+    return { hw: !!cfg.hw, make, CAR, DS, clamp, wrap, rng, gauss, kmax, box, distBox, overlap, smooth, Net, Path };
   };
   const C = make(); C.src = make; if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.RC = C;
 })(typeof self !== 'undefined' ? self : this);

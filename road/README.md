@@ -16,6 +16,9 @@
 - `js/kit.js`, `js/ragdoll.js`: 자율주차 시뮬레이터에서 가져와 고친 것. 차량 등 모델은 `../assets/`를 함께 쓴다
 - `assets/map-*.js`: 지도, `assets/brain.js`: 학습본과 시험 결과
 
+- `js/highway.js`, `js/hwview.js`: 서울–부산 고속도로의 차로·교통·규칙과 풍경. 고속도로는 별도 신경망(`assets/brain-hw.js`)이 운전한다
+- `assets/hw-*.js`: 노선, `assets/korea.js`: 전국 지형 그림
+
 ## 다시 만들기
 
 ```
@@ -25,7 +28,9 @@ python3 tools/to-sumo.py /tmp/map /tmp/net gangnam           # 차로 단위 도
 python3 tools/build-map.py /tmp/map /tmp/net gangnam assets  # 페이지용 지도
 node tools/pretrain.js 20                                    # 학습(분) → tools/brain.json
 node tools/bench.js && node tools/pack-brain.js              # 도로 시험 → assets/brain.js
-node test/run.js                                             # 테스트
+python3 tools/fetch-highway.py /tmp/hw.json && python3 tools/build-highway.py /tmp/hw.json /tmp/tiles assets  # 고속도로 노선
+node tools/pretrain-hw.js 15 && node tools/bench-hw.js 3     # 고속도로 신경망과 시험
+node test/run.js                                             # 테스트 (test/ui.js, test/journey.js는 브라우저로)
 ```
 
 차로 수, 신호 순서와 시간, 자료에 없는 건물 높이 등은 추정값입니다. 무엇이 추정인지는 페이지 아래쪽과 `tools/areas.py`, `tools/build-map.py`에 적혀 있습니다. 지도 자료의 출처와 라이선스는 `../assets/CREDITS.md`에 있습니다.

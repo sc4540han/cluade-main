@@ -14,5 +14,8 @@ const srv = http.createServer((q, r) => fs.readFile(path.join(R, decodeURI(q.url
   await ok('구역 바꾸기', async () => { await p.selectOption('#area', 'haeundae'); await p.waitForFunction('S.net.M.id==="haeundae"', null, { timeout: 60000 }); await ready(); return true; });
   await ok('0세대부터 배우기', async () => { await p.evaluate('document.getElementById("more").click();document.getElementById("tzero").click();document.getElementById("tfast").click()'); await p.waitForFunction('parseInt(document.getElementById("gen").textContent)>2', null, { timeout: 60000 }); return p.evaluate('S.driver.w.some(v=>v!==0)&&S.driver.w[5]!==BRAIN.w[5]'); });
   await ok('학습본 되돌리기', async () => { await p.evaluate('document.getElementById("tpro").click()'); return p.evaluate('S.driver.w[5]===BRAIN.w[5]'); });
+  await ok('고속도로', async () => { await p.selectOption('#area', 'seoul-busan'); await p.waitForFunction('S.hw', null, { timeout: 60000 }); await ready(); return p.evaluate('S.driver.w[5]===BRAINH.w[5]&&document.documentElement.scrollWidth<=innerWidth'); });
+  await ok('고속도로에서 0세대부터', async () => { await p.evaluate('document.getElementById("tzero").click()'); await p.waitForFunction('parseInt(document.getElementById("gen").textContent)>1', null, { timeout: 60000 }); return p.evaluate('S.driver.w.some(v=>v!==0)&&S.driver.w[5]!==BRAINH.w[5]'); });
+  await ok('시내로 돌아오기', async () => { await p.selectOption('#area', 'gangnam'); await p.waitForFunction('!S.hw&&S.net.M.id==="gangnam"', null, { timeout: 60000 }); await ready(); return p.evaluate('S.driver.w[5]===BRAIN.w[5]&&!document.getElementById("go").hidden'); });
   console.log(out.join('\n')); if (bad.length) console.log('문제', [...new Set(bad)]); await b.close(); srv.close(); process.exit(bad.length ? 1 : 0);
 });
