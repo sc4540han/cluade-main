@@ -16,7 +16,7 @@
         const deep = qs.filter(q => q.slots.length > 1), one = qs.filter(q => q.slots.length < 2); qs.length = 0; qs.push(...deep); for (const q of qs) for (let d = q.slots.length - 1; d >= 0; d--) if (k < n && (d > 0 || this.r() < .55)) { const c = this.car(); c.due = this.t + this.o.stay * (.05 + d * .4 + this.r() * .4); c.slot = q.slots[d]; Object.assign(c, c.slot.pose); this.hold[c.slot.id] = c; k++; } qs.length = 0; qs.push(...one, ...deep.filter(q => !this.hold[q.slots[0].id])); put(0);
       }
       car() { const c = { id: ++this.n, look: Math.floor(this.r() * 1e6), slot: null, v: 0, steer: 0, dir: 1, state: 'parked', due: 0, x: 0, y: 0, th: 0, z: 0, pitch: 0 }; this.cars.set(c.id, c); return c; }
-      go(c, path, state, end) { Object.assign(c, { fl: state === 'call' ? c.from.f : c.slot ? c.slot.f : 0, state, end, plan: { path }, i: 0, c: 0, B: [], gate: 0, v: 0, tick: 0, oo: null, est: { x: c.x, y: c.y, th: c.th }, idle: 0, zone: this.zones(path), t0: this.t, trail: [], nx: 0, ny: 0, nt: 0, lat: 0, he: 0, past: 0 }); this.moving.push(c); }
+      go(c, path, state, end) { Object.assign(c, { up: path.some(q => q.z > 0), fl: state === 'call' ? c.from.f : c.slot ? c.slot.f : 0, state, end, plan: { path }, i: 0, c: 0, B: [], gate: 0, v: 0, tick: 0, oo: null, est: { x: c.x, y: c.y, th: c.th }, idle: 0, zone: this.zones(path), t0: this.t, trail: [], nx: 0, ny: 0, nt: 0, lat: 0, he: 0, past: 0 }); this.moving.push(c); }
       // 한꺼번에 비어 있어야 시작하는 구간: 칸에서 나오는 동작, 칸을 지나쳤다가 후진하는 동작
       zones(P) {
         const z = [], N = P.length - 1; let j = 0; if (P[0].tag === 'park') { while (P[j + 1] && P[j + 1].tag === 'park') j++; z.push([0, Math.min(N, j + 14)]); }
@@ -78,7 +78,7 @@
           c.tick++; const n = o.noise; c.nx += (-c.nx * .1 + (r() - .5) * .006) * n; c.ny += (-c.ny * .1 + (r() - .5) * .006) * n; c.nt += (-c.nt * .1 + (r() - .5) * .0016) * n; c.est.x = c.x + c.nx; c.est.y = c.y + c.ny; c.est.th = c.th + c.nt;
           const gate = c.gate; if (c.idle > 2) c.gate = Math.min(gate, c.i + 15 + (c.tick >> 4) % 6 * 12); // 빈 길에서 머뭇거리면 목표를 가까이 잡아 다시 떠나게 한다. 맡은 자리보다 멀리 주지는 않는다
           const end = this.net.drive(c, dt, c.tick % 2 === 1 || !c.oo ? this.things(c) : []); c.gate = gate; if (end) { this.arrived(c); continue; }
-          const w = c.v * Math.tan(c.steer) / CAR.wb, th = c.th + w * dt / 2; c.x += c.v * dt * Math.cos(th); c.y += c.v * dt * Math.sin(th); c.th = wrap(c.th + w * dt); { const P = c.plan.path, z = i => P[clamp(i, 0, P.length - 1)].z || 0, d = c.dir < 0 ? -1 : 1, zr = z(c.i), k = Math.min(1, dt * 12); if (zr || c.z || c.pitch) { c.z += (zr - c.z) * k; c.pitch += (Math.atan((z(c.i + 26 * d) - zr) / 2.6) - c.pitch) * k; } } this.stats.km += Math.abs(c.v) * dt / 1000;
+          const w = c.v * Math.tan(c.steer) / CAR.wb, th = c.th + w * dt / 2; c.x += c.v * dt * Math.cos(th); c.y += c.v * dt * Math.sin(th); c.th = wrap(c.th + w * dt); if (c.up) { const z = L.height(c.x, c.y); c.z = z; c.pitch = Math.atan((L.height(c.x + 2.6 * Math.cos(c.th), c.y + 2.6 * Math.sin(c.th)) - z) / 2.6); } this.stats.km += Math.abs(c.v) * dt / 1000;
           if (c.from && c.plan.path[c.i].tag !== 'park' && c.i > 60) { this.hold[c.from.id] = null; if (c.state === 'call') c.slot = null; c.from = null; }
           if (c.bay != null && (c.state === 'store' || c.state === 'leave') && c.i > 70) { this.bays[c.bay] = null; c.bay = null; }
           c.idle = Math.abs(c.v) < .03 && (c.gate - c.i) * DS > 1.2 ? c.idle + dt : 0;
