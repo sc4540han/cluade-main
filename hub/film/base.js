@@ -1,0 +1,5 @@
+// 기초 훈련을 0세대부터 다시 하며 기록한다 (tools/pretrain.js와 같은 문제)
+const R=__dirname+'/../../',B=require(R+'js/brain.js'),fs=require('fs'),[,,secs,seed,out]=process.argv,base={W:48,H:39,stallW:2.1,aisle:4.6};
+const t=new B.Trainer({...base,mix:true},null,+seed),E=[base,{...base,W:72,H:52,stallW:2.4,angle:60,rearIn:false},{...base,W:40,H:20,stallW:2.2,aisle:4.4,angle:0},{...base,W:36,H:27,stallW:2.3,aisle:4,angle:45}].map(p=>{const q=new B.Trainer(p,null,7);q.test(24);return q.exam}).flat();
+t.want=60;t.feed(300);const log=[],snap={},t0=Date.now();const rec=()=>{const w=t.gen?t.avg:t.w,g=B.grade(w,E);log.push({gen:t.gen,runs:t.total.runs,...g});snap[t.gen]=[...w].map(x=>+x.toFixed(4));fs.writeFileSync(out,JSON.stringify({log,snap}));console.log(t.gen,t.total.runs,`${g.ok}/${g.n} 접촉${g.crash} 사람${g.person} 이탈${g.lost} 느림${g.slow}`,((Date.now()-t0)/1000|0)+'s')};rec();
+while((Date.now()-t0)/1000<+secs){if(t.gen===400){t.each=24;t.want=90}t.step();if(t.gen%60===0){t.pool.splice(0,15);t.feed(40)}if(t.gen<20?t.gen%5===0:t.gen<100?t.gen%20===0:t.gen%50===0)rec()}
