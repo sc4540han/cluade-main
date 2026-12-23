@@ -24,5 +24,7 @@
 | road/assets/korea.js | Terrain Tiles | Tilezen/Mapzen | 출처 표시 | 고도로 음영 그림을 만듦 |
 | road/assets/kr/* | Overture Maps 2026-12-16.0 (교통, 건물, 시설, 토지, 물, 행정구역. 건물에는 동아시아 건물 윤곽 자료 [Zenodo 8174931](https://doi.org/10.5281/zenodo.8174931)이 섞여 있음), Terrain Tiles | © OpenStreetMap contributors, Overture Maps Foundation; Tilezen/Mapzen | ODbL 1.0; Terrain Tiles 출처 표시 | 남한만 잘라 단순화하고 10 km 칸으로 나눔. 엇갈리는 길의 높이, 신호 자리 일부는 추정. 이 파일들도 ODbL로 배포 |
 | road/assets/font.js | [Pretendard](https://github.com/orioncactus/pretendard) 1.3.9 | 길형진 | SIL OFL 1.1 | 쓰는 글자만 추림 |
+| hub/assets/place.js, *.jpg | 직접 제작 | 저장소 | 저장소와 같음 | Blender 5.3 스크립트(hub/blender)로 만들고 Cycles로 빛을 구움. 차와 사람은 위 표의 assets/를 씀 |
+| hub/assets/font.js | Pretendard 1.3.9 | 길형진 | SIL OFL 1.1 | 쓰는 글자만 추림 |
 
 차로 단위 도로망은 [Eclipse SUMO](https://eclipse.dev/sumo/) 1.29.0의 netconvert(EPL 2.0)로 만들었으며, 도구 자체는 저장소에 넣지 않았습니다. 차량, 보행자, 나무, 재질은 위 표의 `assets/`를 함께 씁니다.
