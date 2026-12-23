@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const make = function make(C) {
-    const { CAR, DS, clamp, wrap, kmax } = C, IN = 26, HID = 24, OUT = 2, N = (IN + 1) * HID + (HID + 1) * OUT, F = CAR.front, HW = C.hw, GM = HW ? 180 : 60, LIM = HW ? 200 : 150, V0 = HW ? 30 : 14, RM = HW ? 220 : 45, ST = HW ? 4 : 3; // 고속도로에서는 더 멀리, 더 빠른 눈금으로 본다
+    const { CAR, DS, clamp, wrap, kmax } = C, IN = 26, HID = 24, OUT = 2, N = (IN + 1) * HID + (HID + 1) * OUT, F = CAR.front, HW = C.hw, GM = HW ? 180 : 140, GN = HW ? 180 : 60, LIM = HW ? 200 : 300, V0 = HW ? 30 : 14, RM = HW ? 220 : 45, ST = HW ? 4 : 3; // 고속도로에서는 더 멀리, 더 빠른 눈금으로 본다
     const NAMES = ['차로 중심에서 벗어남', '방향 어긋남', '속도', '핸들', '지금 굽이', '조금 앞 굽이', '중간 앞 굽이', '먼 앞 굽이', '제한속도와의 차이', '앞 굽이에 맞는 속도', '정지선(가까이)', '정지선(멀리)', '정지선에 설 수 있나', '앞차 있음', '앞차 간격(가까이)', '앞차 간격(멀리)', '앞차와 속도 차', '앞차 뒤에 설 수 있나', '사람 거리', '사람 좌우 위치', '다가오는 속도', '사람이 진로 위', '부딪칠 때까지', '사람 앞에 설 수 있나', '미세 이탈', '페달'];
     const zero = () => new Float64Array(N);
     function forward(w, x, h, o) { let k = 0; for (let j = 0; j < HID; j++) { let s = w[k++]; for (let i = 0; i < IN; i++) s += w[k++] * x[i]; h[j] = Math.tanh(s); } for (let j = 0; j < OUT; j++) { let s = w[k++]; for (let i = 0; i < HID; i++) s += w[k++] * h[i]; o[j] = s; } return o; }
@@ -19,7 +19,7 @@
       for (let k = 13; k < 24; k++) x[k] = 0; let gap = GM, lv = 0; e.lead = null; let hit = 60, top = 0; e.seen = null;
       const lim = Math.min(n, i + LIM), c = Math.cos(s.th), z = Math.sin(s.th);
       for (const m of list) {
-        const dx = m.x - s.x, dy = m.y - s.y, along = dx * c + dy * z; if (along < -3 || along > (HW ? 195 : 75) || Math.abs(-dx * z + dy * c) > 40) continue;
+        const dx = m.x - s.x, dy = m.y - s.y, along = dx * c + dy * z; if (along < -3 || along > (HW ? 195 : 150) || Math.abs(-dx * z + dy * c) > 40) continue;
         if (m.car) { // 차: 둘레의 점을 길에 대어 본다
           const mc = Math.cos(m.th), ms = Math.sin(m.th); for (let k = 0; k < 6; k++) { const a = (k < 3 ? -1 : k < 5 ? 1 : 0) * m.hl, b = (k % 3 - 1) * m.hw * (k === 5 ? 0 : 1), X = m.x + mc * a - ms * b, Y = m.y + ms * a + mc * b, j = near(P, i, lim, X, Y, ST); if (j <= i || j >= lim - ST) continue; const p = P[j], lat = -(X - p.x) * Math.sin(p.th) + (Y - p.y) * Math.cos(p.th); if (Math.abs(lat) > CAR.w / 2 + .22) continue; const d = (j - i) * DS + (X - p.x) * Math.cos(p.th) + (Y - p.y) * Math.sin(p.th) - F; if (d > -1.5 && d < gap) { gap = d; lv = Math.max(0, m.vx * Math.cos(p.th) + m.vy * Math.sin(p.th)); e.lead = m; } }
         } else {
@@ -28,7 +28,7 @@
           const nr = 1 - Math.min(1, Math.max(0, d) / 35), sd = 1 - Math.min(1, Math.abs(lat) / 5), w = (h < 60 ? 3 + nr : 0) + nr * .6 + sd * .3 + .01; if (w > top) { top = w; hit = Math.min(60, h); x[18] = nr; x[19] = sd; x[20] = clamp(into, -1.5, 1.5) / 1.5; x[21] = h < 60 ? 1 : 0; x[22] = h < 60 ? 1 - Math.min(1, h / (Math.max(.5, v) * 3.5)) : 0; x[23] = h < 60 ? clamp((v - Math.sqrt(6 * Math.max(0, h - 1.8))) / 4, -2, 1.5) : -1; e.seen = { m, d, on: h < 60 }; }
         }
       }
-      if (gap < GM) { gap = Math.max(0, gap); x[13] = 1; x[14] = 1 - Math.min(1, gap / 8); x[15] = 1 - gap / GM; x[16] = clamp((v - lv) / 8, -1.5, 1.5); x[17] = clamp((v - Math.sqrt(lv * lv * .9 + 3.2 * Math.max(0, gap - 2.6))) / 4, -2, 1.5); } e.gap = gap;
+      if (gap < GM) { gap = Math.max(0, gap); x[13] = 1; x[14] = 1 - Math.min(1, gap / 8); x[15] = 1 - Math.min(1, gap / GN); x[16] = clamp((v - lv) / 8, -1.5, 1.5); x[17] = clamp((v - Math.sqrt(lv * lv * .9 + 3.2 * Math.max(0, gap - 2.6))) / 4, -2, 1.5); } e.gap = gap;
       if (!top) x[23] = -1; if (gap >= GM) x[17] = -1; x[24] = clamp(e.lat * 6, -1, 1); x[25] = e.a / 4; return x;
     }
     function act(e, o, dt) { // 핸들 0.7 rad/s, 가속 2.2 m/s², 제동 최대 7 m/s². 후진은 하지 않는다
@@ -41,17 +41,18 @@
 
     // ---------- 훈련 문제: 실제 지도의 길 한 토막 + 신호, 앞차, 옆차, 사람 ----------
     function route(net, r) { // 지도에서 아무 길이나 220 m쯤 잘라 온다. 셋 중 하나는 차로를 바꾼다
-      const g = net.home[Math.floor(r() * net.home.length)], P = new C.Path(); let id = g.id, s = r() * Math.max(1, g.len - 40), len = 0; const stop = [];
-      for (let k = 0; k < 14 && len < 300; k++) { const q = net.seg[id]; if (q.lane) { const nb = [q.left, q.right].filter(x => x >= 0 && !net.seg[x].bus); if (nb.length && q.len - s > 70 && r() < .5) { const t = nb[Math.floor(r() * nb.length)], a = s + r() * 15, L = 22 + r() * 25; P.lane(net, id, s, a); s = P.shift(net, id, a, t, L); id = t; } const h = net.seg[id]; P.lane(net, id, s, h.len); len += h.len - s; if (!h.out.length) break; stop.push(P.p.length - 5); id = h.out[Math.floor(r() * h.out.length)]; s = 0; if (r() < .5) { const tr = h.out.filter(x => net.seg[x].d !== 's'); if (tr.length) id = tr[Math.floor(r() * tr.length)]; } } else { P.lane(net, id, 0, q.len); len += q.len; id = q.to; s = 0; } }
+      const g = net.home[Math.floor(r() * net.home.length)], P = new C.Path(); const far = g.v > 15 ? 620 : 300; let id = g.id, s = r() * Math.max(1, g.len - 40), len = 0; const stop = [];
+      for (let k = 0; k < 14 && len < far; k++) { const q = net.seg[id]; if (q.lane) { const nb = [q.left, q.right].filter(x => x >= 0 && !net.seg[x].bus); if (nb.length && q.len - s > 70 && r() < .5) { const t = nb[Math.floor(r() * nb.length)], a = s + r() * 15, L = 22 + r() * 25; P.lane(net, id, s, a); s = P.shift(net, id, a, t, L); id = t; } const h = net.seg[id]; P.lane(net, id, s, h.len); len += h.len - s; if (!h.out.length) break; stop.push(P.p.length - 5); id = h.out[Math.floor(r() * h.out.length)]; s = 0; if (r() < .5) { const tr = h.out.filter(x => net.seg[x].d !== 's'); if (tr.length) id = tr[Math.floor(r() * tr.length)]; } } else { P.lane(net, id, 0, q.len); len += q.len; id = q.to; s = 0; } }
       return P.p.length < 160 ? null : { P: P.finish().p.map(({ x, y, th, k, v, u }) => ({ x, y, th, k, v, u })), stop };
     }
     function task(R, r, busy, full) {
       if (HW) return taskH(R, r, busy, full);
-      const P = R.P, n = P.length, L = full ? n - 8 : Math.min(n - 8, 150 + Math.floor(r() * 260)), a = full ? 8 : 8 + Math.floor(r() * Math.max(1, n - L - 8)), t = { P, a, b: Math.min(n - 6, a + L), v: full || r() < .3 ? 0 : r() * Math.min(P[a].u, P[a].v), dx: (r() - .5) * .4, dt: (r() - .5) * .06, gates: [], cars: [], peds: [], seed: r() * 1e9 };
+      const P = R.P, n = P.length, V = Math.max(1, P[Math.min(n - 1, 60)].v / 14), L = full ? n - 8 : Math.min(n - 8, Math.floor((150 + r() * 260) * V * V)), a = full ? 8 : 8 + Math.floor(r() * Math.max(1, n - L - 8)), t = { P, a, b: Math.min(n - 6, a + L), v: full || r() < .3 ? 0 : r() * Math.min(P[a].u, P[a].v), dx: (r() - .5) * .4, dt: (r() - .5) * .06, gates: [], cars: [], peds: [], seed: r() * 1e9 };
       if (!full && r() < .14) { t.dt = (r() - .5) * 1; t.v = Math.min(t.v, 1.5); t.dx = (r() - .5) * 1.2; } // 비뚤게 선 채로 출발하기
+      if (!full && r() < .13) { let m = a, km = 0; for (let i = 12; i < n - 60; i++) if (Math.abs(P[i].k) > km) { km = Math.abs(P[i].k); m = i; } if (km > .1) { t.a = Math.max(4, m - 8 + Math.floor(r() * 14)); t.b = Math.min(n - 6, t.a + 90 + Math.floor(r() * 80)); t.v = r() < .6 ? 0 : r() * 2; return t; } } // 급하게 도는 자리 한가운데서 다시 출발하기
       for (const s of R.stop) if (s > a + 16 && s < t.b && r() < .55) t.gates.push({ i: s, t: r() < .3 ? 15 + r() * 25 : r() * 14, back: r() < .25 ? 1 : 0 });
-      if (r() < .3) t.gates.push({ i: a + 40 + Math.floor(r() * 160), t: 1 + r() * 8 });
-      if (r() < .55 * busy) { const g = 14 + r() * r() * 70; t.cars.push({ s: a + g / DS, v: r() < .3 ? 0 : r() * P[Math.min(n - 1, a + 30)].u, hl: r() < .15 ? 5.5 : 2.3, hw: r() < .15 ? 1.25 : .92, sp: 4 + r() * 10, stop: 2 + r() * 10, hold: r() < .6 ? 1 + r() * 6 : 0, hard: r() < .25, out: a + 60 + r() * 400, off: (r() - .5) * .3 }); if (r() < .2) Object.assign(t.cars[t.cars.length - 1], { hl: 1.05, hw: .38, off: .7 }); }
+      if (r() < .3) t.gates.push({ i: a + Math.floor((40 + r() * 160) * V * V), t: 1 + r() * 8 });
+      if (r() < .55 * busy) { const g = 14 + r() * r() * 70 * V + (V > 1 ? r() * 40 : 0); t.cars.push({ s: a + g / DS, v: r() < .3 ? 0 : r() * P[Math.min(n - 1, a + 30)].u, hl: r() < .15 ? 5.5 : 2.3, hw: r() < .15 ? 1.25 : .92, sp: (4 + r() * 10) * V, stop: 2 + r() * 10, hold: r() < .6 ? 1 + r() * 6 : 0, hard: r() < .25, out: a + 60 + r() * 400, off: (r() - .5) * .3 }); if (r() < .2) Object.assign(t.cars[t.cars.length - 1], { hl: 1.05, hw: .38, off: .7 }); }
       if (r() < .18 * busy) { const j = a + 45 + Math.floor(r() * 90); t.cars.push({ s: j, v: 2 + r() * 6, hl: 2.3, hw: .92, sp: 5 + r() * 7, stop: 99, hold: 0, out: j + 200 + r() * 200, off: 0, late: j - 24 - Math.floor(r() * 25) }); } // 갑자기 끼어드는 차
       for (let k = 0; k < 4; k++) if (r() < .4 * busy) { const j = a + Math.floor(r() * (t.b - a)), q = P[Math.min(n - 1, j)], sg = r() < .5 ? 1 : -1; t.cars.push({ side: 1, x: q.x - Math.sin(q.th) * 3.1 * sg, y: q.y + Math.cos(q.th) * 3.1 * sg, th: q.th, hl: 2.3, hw: .92, off: 0 }); }
       t.cars = t.cars.filter(c => !c.side || ![...Array(12)].some((_, k) => { const q = P[Math.round(a + (t.b - a) * k / 11)]; return Math.hypot(q.x - c.x, q.y - c.y) < 2; }) && !near2(P, a, t.b, c));
