@@ -61,11 +61,11 @@
 
   class View {
     constructor(host) {
-      this.host = host; const r = this.r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }); this.small = host.clientWidth < 700 || matchMedia('(pointer:coarse)').matches;
+      this.host = host; const r = this.r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); this.small = host.clientWidth < 700 || matchMedia('(pointer:coarse)').matches;
       r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.AgXToneMapping; host.prepend(r.domElement);
       this.s = new T.Scene(); this.s.background = new T.Color(LOOK.bg); this.sensor = true; this.time = 0; r.setScissorTest(true); r.shadowMap.autoUpdate = false;
       // 네 화면: DOM의 .pane 요소가 자리와 크기를 정하고, 캔버스 하나에 나눠 그린다
-      this.panes = [...host.querySelectorAll('.pane')].map(el => { const c = new T.PerspectiveCamera(32, 1, .1, 900), id = el.dataset.v, low = id === 'drive' || id === 'back'; c.layers.enable(low ? LOW : OVER); return { id, el, cam: c, low, eye: null, look: new T.Vector3(), orbit: { az: .5, el: .74, d: 1, tx: 0, tz: 0 } }; });
+      this.panes = [...host.querySelectorAll('.pane')].map(el => { const c = new T.PerspectiveCamera(32, 1, .1, 900), id = el.dataset.v, low = id === 'drive' || id === 'back', cv = document.createElement('canvas'); el.prepend(cv); c.layers.enable(low ? LOW : OVER); return { id, el, cv, g: cv.getContext('2d', { alpha: false }), cam: c, low, eye: null, look: new T.Vector3(), orbit: { az: .5, el: .74, d: 1, tx: 0, tz: 0 } }; });
       this.hemi = new T.HemisphereLight('#ffffff', '#6d7270', 1); const s = this.sun = new T.DirectionalLight('#fff4e4', 2); s.castShadow = true; s.shadow.mapSize.setScalar(this.small ? 2048 : 4096); s.shadow.bias = -.0003; s.shadow.normalBias = .025; s.shadow.radius = 6; this.s.add(this.hemi, s, s.target);
       this.envs = { under: envMap(r) }; this.s.environment = this.envs.under; this.s.fog = new T.Fog('#000', 1e5, 2e5); this.cfg = PLACE.under; this.place = 'under'; this.buildMaterials(); this.parts = carGeometry();
       this.site = new T.Group(); this.under = new T.Group(); this.lid = new T.Group(); this.fleet = new T.Group(); this.fx = new T.Group(); this.marks = new T.Group(); this.far = new T.Group(); this.near = new T.Group(); this.movers = new Map(); this.folk = new Map(); this.idle = []; this.traffic = new T.Group(); this.s.add(this.marks, this.far, this.near, this.traffic); this.s.add(this.site, this.under, this.lid, this.fleet, this.fx);
@@ -269,7 +269,7 @@
       this.syncTraffic(sim, dt); this.syncFolk(sim, dt);
       this.adapt(); this.r.shadowMap.needsUpdate = true;
       // 큰 화면은 매번, 보조 화면은 한 프레임에 하나씩 돌아가며 그린다
-      const list = this.panes.filter(p => p.w > 0), big = list.find(p => p.el.classList.contains('main')) || list[0], sub = list.filter(p => p !== big); for (const p of list) this.camera(p, e); this.turn = (this.turn || 0) + 1;
+      const list = this.panes.filter(p => p.w > 0), big = list.find(p => p.el.classList.contains('main')) || list[0], sub = list.filter(p => p !== big); for (const p of list) this.camera(p, e); this.turn = (this.turn || 0) + 1; this.sim = sim;
       if (this.fresh) { this.fresh = false; list.forEach(p => this.draw(p)); } else { if (big) this.draw(big); const every = this.tier > 1 ? 3 : 1; if (sub.length && this.turn % every === 0) this.draw(sub[this.turn / every % sub.length]); }
     }
     // 느린 기기에서는 해상도 → 반사 → 그림자 순으로 품질을 낮춘다
@@ -280,6 +280,9 @@
     draw(p) {
       const r = this.r, H = this.host.clientHeight; this.lid.visible = this.near.visible = p.low; this.far.visible = !p.low; if (this.skyO) { this.skyO.visible = p.low; this.skyO.position.set(p.cam.position.x, 0, p.cam.position.z); } { const k = this.cfg, f = this.s.fog; if (p.low && k.fog) { f.color.set(k.fog[0]); f.near = k.fog[1]; f.far = k.fog[2]; } else { f.near = 1e5; f.far = 2e5; } } r.toneMappingExposure = this.cfg.expo[p.low ? 0 : 1]; this.flowM.uniforms.px.value = r.getPixelRatio(); this.site.visible = true; if (p.low) for (const s of this.signs || []) for (const a of s.at) for (const o of a.o) o.visible = Math.hypot(a.x - p.cam.position.x, a.y - p.cam.position.z) > 4.2; const k = Math.min(1, p.cam.position.distanceTo(this.tag.position) * .062); this.tag.scale.set(2.5 * k, .547 * k, 1); this.renderMirror(p);
       r.setViewport(p.x, H - p.y - p.h, p.w, p.h); r.setScissor(p.x, H - p.y - p.h, p.w, p.h); r.render(this.s, p.cam);
+      if (!p.el.classList.contains('main')) { // 보조 화면은 차례로 그리므로 제 캔버스에 옮겨 둔다. 폰에서는 다음 프레임에 WebGL 버퍼가 비워져 깜박인다
+        const d = r.getPixelRatio(), w = Math.round(p.w * d), h = Math.round(p.h * d); if (p.cv.width !== w || p.cv.height !== h) { p.cv.width = w; p.cv.height = h; } p.g.drawImage(r.domElement, Math.round(p.x * d), Math.round(p.y * d), w, h, 0, 0, w, h);
+      }
     }
     camera(p, e) {
       const L = this.L, o = p.orbit, W = L.W, H = L.H, cx = W / 2 + o.tx, cz = H / 2 + 1 + o.tz, asp = p.w / p.h, half = Math.tan(16 * Math.PI / 180); let eye, look, k = .06, fov = 32;
@@ -301,8 +304,9 @@
       c.fov = fov; c.aspect = asp; c.near = p.low ? .15 : 1; c.position.copy(p.eye); c.lookAt(p.look); c.updateProjectionMatrix(); c.updateMatrixWorld();
     }
     resize() {
-      const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.fresh = true; const d = Math.min(this.tier ? 1 : this.small ? 1.5 : 2, devicePixelRatio || 1); this.r.setPixelRatio(d); this.r.setSize(w, h); this.r.setScissor(0, 0, w, h); this.r.setClearColor('#101213', 1); this.r.clear();
+      const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.fresh = true; const d = Math.min(this.tier ? 1 : this.small ? 1.5 : 2, devicePixelRatio || 1); const key = [w, h, d].join(); if (key !== this.size) { this.size = key; this.r.setPixelRatio(d); this.r.setSize(w, h); } this.r.setScissor(0, 0, w, h); this.r.setClearColor('#101213', 1); this.r.clear();
       const b = this.host.getBoundingClientRect(); let m = 1, n = 1; for (const p of this.panes) { const q = p.el.getBoundingClientRect(); Object.assign(p, { x: Math.ceil(q.left - b.left), y: Math.ceil(q.top - b.top), w: Math.max(0, Math.floor(q.width) - 1), h: Math.max(0, Math.floor(q.height) - 1) }); m = Math.max(m, q.width); n = Math.max(n, q.height); } this.mirror.rt.setSize(Math.round(m * d * .5), Math.round(n * d * .5));
+      if (this.sim && this.L === this.sim.L) { this.fresh = false; for (const p of this.panes) if (p.w > 0) { this.camera(p, this.sim.ego); this.draw(p); } } // 지운 채로 한 프레임이 나가지 않게 바로 다시 그린다
     }
     paneAt(ev) { const b = this.host.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top; return this.panes.find(p => p.w > 0 && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h); }
     pick(ev) {
