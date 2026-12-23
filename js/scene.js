@@ -150,7 +150,7 @@
     }
     // 움직이는 다른 차: 바퀴 묶음을 네 개로 나눠 따로 굴리고 꺾는다
     splitWheels(kind) {
-      this.cut = this.cut || {}; if (this.cut[kind]) return this.cut[kind]; const out = [], P = this.parts[kind], names = Object.keys(P).filter(k => /wheel|tyre|rim/.test(k)), box = new T.Box3(); names.forEach(n => { P[n].computeBoundingBox(); box.union(P[n].boundingBox); }); const mx = (box.min.x + box.max.x) / 2;
+      this.cut = this.cut || {}; if (this.cut[kind]) return this.cut[kind]; const out = [], P = this.parts[kind], names = Object.keys(P).filter(k => /^(wheel|tyre|rim)$/.test(k)), box = new T.Box3(); names.forEach(n => { P[n].computeBoundingBox(); box.union(P[n].boundingBox); }); const mx = (box.min.x + box.max.x) / 2;
       for (const fx of [0, 1]) for (const fz of [0, 1]) {
         const w = { front: !!fx, at: null, parts: [] }, bb = new T.Box3(); for (const n of names) { const g = P[n].index ? P[n].toNonIndexed() : P[n].clone(), a = g.attributes, c = a.position.count, keep = []; for (let i = 0; i < c; i += 3) { const x = (a.position.getX(i) + a.position.getX(i + 1) + a.position.getX(i + 2)) / 3, z = (a.position.getZ(i) + a.position.getZ(i + 1) + a.position.getZ(i + 2)) / 3; if ((x > mx) == !!fx && (z > 0) == !!fz) keep.push(i, i + 1, i + 2); } const q = new T.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) if (a[k]) { const s = a[k].itemSize, v = new Float32Array(keep.length * s); keep.forEach((i, j) => { for (let e = 0; e < s; e++) v[j * s + e] = a[k].array[i * s + e]; }); q.setAttribute(k, new T.BufferAttribute(v, s)); } if (keep.length) { q.computeBoundingBox(); bb.union(q.boundingBox); w.parts.push([n, q]); } }
         const c = bb.getCenter(new T.Vector3()); w.at = c; for (const [, q] of w.parts) q.translate(-c.x, -c.y, -c.z); w.r = (bb.max.y - bb.min.y) / 2 || .33; if (w.parts.length) out.push(w);
@@ -158,7 +158,7 @@
     }
     mover(a) {
       let kind = this.kind(a.id, a); if (kind === 'covered') kind = 'sedan'; const g = new T.Group(), P = this.parts[kind], M = n => this.m[kind + '.' + n] || this.m[n], col = new T.Color(PAINT[a.hue]), wheels = [];
-      for (const n in P) if (!/wheel|tyre|rim/.test(n)) { const paint = n === 'paint' || n === 'body', im = new T.InstancedMesh(P[n], M(n), 1); im.setMatrixAt(0, new T.Matrix4()); if (paint) im.setColorAt(0, col); im.castShadow = !/lens/.test(n); im.receiveShadow = true; im.frustumCulled = false; g.add(im); }
+      for (const n in P) if (!/^(wheel|tyre|rim)$/.test(n)) { const paint = n === 'paint' || n === 'body', im = new T.InstancedMesh(P[n], M(n), 1); im.setMatrixAt(0, new T.Matrix4()); if (paint) im.setColorAt(0, col); im.castShadow = !/lens/.test(n); im.receiveShadow = true; im.frustumCulled = false; g.add(im); }
       for (const w of this.splitWheels(kind)) { const o = new T.Group(), b = new T.Group(); o.position.copy(w.at); o.add(b); for (const [n, q] of w.parts) { const e = new T.Mesh(q, M(n)); e.castShadow = true; b.add(e); } g.add(o); wheels.push([o, b, w]); }
       const blob = new T.Mesh(this.blobG, this.blobM); blob.position.y = .016; blob.renderOrder = 1; g.add(blob);
       this.glowT = this.glowT || canvasTex(64, 64, q => { const r = q.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); });
