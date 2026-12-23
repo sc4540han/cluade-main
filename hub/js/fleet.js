@@ -25,7 +25,7 @@
         z.sort((a, b) => a[0] - b[0]); const o = []; for (const q of z) { const l = o[o.length - 1]; if (l && q[0] <= l[1] + 8) l[1] = Math.max(l[1], q[1]); else o.push(q); } return o;
       }
       at(c, j) { return c.B[j] || (c.B[j] = pad(c.plan.path[Math.min(c.plan.path.length - 1, j * G)])); }
-      claims(c) { const o = [box(c, .12)]; for (let j = Math.floor(c.i / G), e = Math.ceil(c.c / G); j <= e; j++) o.push(this.at(c, j)); return o; }
+      claims(c) { if (c.from && c.c < 3) return []; /* 아직 칸에 서 있는 차는 세워 둔 차와 같다 */ const o = [box(c, .12)]; for (let j = Math.floor(c.i / G), e = Math.ceil(c.c / G); j <= e; j++) o.push(this.at(c, j)); return o; }
       reserve(c, others) {
         const P = c.plan.path, last = P.length - 1, hit = b => others.some(l => l.some(o => overlap(b, o))); c.c = Math.max(c.c, c.i);
         while (c.c < last && c.c < c.i + LOOK) { let to = Math.min(last, c.c + G); for (const [a, b] of c.zone) if (to > a && c.c < b) to = b; let ok = true; for (let j = Math.floor(c.c / G) + 1; j <= Math.ceil(to / G) && ok; j++) if (hit(this.at(c, j))) ok = false; if (!ok) break; c.c = to; }
@@ -73,15 +73,17 @@
         }
         for (const c of all) {
           c.tick++; const n = o.noise; c.nx += (-c.nx * .1 + (r() - .5) * .006) * n; c.ny += (-c.ny * .1 + (r() - .5) * .006) * n; c.nt += (-c.nt * .1 + (r() - .5) * .0016) * n; c.est.x = c.x + c.nx; c.est.y = c.y + c.ny; c.est.th = c.th + c.nt;
-          if (this.net.drive(c, dt, c.tick % 2 === 1 || !c.oo ? this.things(c) : [])) { this.arrived(c); continue; }
+          const gate = c.gate; if (c.idle > 2) c.gate = Math.min(gate, c.i + 15 + (c.tick >> 4) % 6 * 12); // 빈 길에서 머뭇거리면 목표를 가까이 잡아 다시 떠나게 한다. 맡은 자리보다 멀리 주지는 않는다
+          const end = this.net.drive(c, dt, c.tick % 2 === 1 || !c.oo ? this.things(c) : []); c.gate = gate; if (end) { this.arrived(c); continue; }
           const w = c.v * Math.tan(c.steer) / CAR.wb, th = c.th + w * dt / 2; c.x += c.v * dt * Math.cos(th); c.y += c.v * dt * Math.sin(th); c.th = wrap(c.th + w * dt); this.stats.km += Math.abs(c.v) * dt / 1000;
           if (c.from && c.plan.path[c.i].tag !== 'park' && c.i > 60) { this.hold[c.from.id] = null; if (c.state === 'call') c.slot = null; c.from = null; }
           if (c.bay != null && (c.state === 'store' || c.state === 'leave') && c.i > 70) { this.bays[c.bay] = null; c.bay = null; }
           c.idle = Math.abs(c.v) < .03 && (c.gate - c.i) * DS > 1.2 ? c.idle + dt : 0;
-          if (Math.abs(c.lat) > .8 || Math.abs(c.he) > .7 || c.past > .8 || c.idle > 12) { const q = c.plan.path[c.i]; this.stats.help++; (this.bad = this.bad || []).push([this.t | 0, c.state, c.i, c.plan.path.length, +c.lat.toFixed(2), +c.he.toFixed(2), +c.past.toFixed(2), +c.idle.toFixed(1), c.x.toFixed(1), c.y.toFixed(1)]); Object.assign(c, { x: q.x, y: q.y, th: q.th, v: 0, idle: 0, past: 0, oo: null }); if (q.end && c.i < c.plan.path.length - 1) c.i++; }
+          if (Math.abs(c.lat) > .8 || Math.abs(c.he) > .7 || c.past > .8 || c.idle > 12 && (c.idle > 40 || !this.queue(c))) { const q = c.plan.path[c.i]; this.stats.help++; (this.bad = this.bad || []).push([this.t | 0, c.state, c.i, c.plan.path.length, +c.lat.toFixed(2), +c.he.toFixed(2), +c.past.toFixed(2), +c.idle.toFixed(1), c.x.toFixed(1), c.y.toFixed(1)]); Object.assign(c, { x: q.x, y: q.y, th: q.th, v: 0, idle: 0, past: 0, oo: null }); if (q.end && c.i < c.plan.path.length - 1) c.i++; }
           if (c.tick % 4 === 0) this.touch(c);
         }
       }
+      queue(c) { return this.things(c).some(m => { const x = m.x - c.x, y = m.y - c.y, u = x * Math.cos(c.th) + y * Math.sin(c.th); return u > 0 && Math.abs(-x * Math.sin(c.th) + y * Math.cos(c.th)) < 6; }); } // 앞에 선 차를 기다리는 중인가
       touch(c) { // 실제로 닿았는지는 관제와 따로 센다
         const b = box(c); let bad = L.walls.some(o => overlap(b, o)) || L.colBox.some(o => overlap(b, o)); if (!bad) for (const m of this.cars.values()) if (m !== c && Math.abs(m.x - c.x) < 6 && Math.abs(m.y - c.y) < 6 && overlap(b, box(m))) { bad = true; break; }
         if (bad && !c.hit) { this.stats.contact++; (this.bad = this.bad || []).push([this.t | 0, '접촉', c.state, c.x.toFixed(1), c.y.toFixed(1), +c.lat.toFixed(2)]); } c.hit = bad;
