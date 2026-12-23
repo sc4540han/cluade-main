@@ -4,8 +4,8 @@ from mathutils import Vector
 a = sys.argv[1:]; bpy.ops.wm.open_mainfile(filepath=a[0]); s = bpy.context.scene; e, t = [Vector((float(q[0]), -float(q[1]), float(q[2]))) for q in (a[2].split(','), a[3].split(','))]
 c = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', c); s.collection.objects.link(o); o.location = e; o.rotation_euler = (t - e).to_track_quat('-Z', 'Y').to_euler(); c.lens = float(a[4]); c.clip_end = 900; s.camera = o
 if a[5] == '0':
-    bpy.data.collections['roof'].hide_render = True
-    for q in bpy.data.collections['lamps'].objects: q.visible_camera = False; q.visible_glossy = False
+    for q in ('roof2', 'top'): bpy.data.collections[q].hide_render = True
+    for q in bpy.data.collections['lamps2'].objects: q.visible_camera = False; q.visible_glossy = False
 if len(a) > 9: # 배치 파일(차 위치)
     import json, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import build, cars
     for m in bpy.data.materials: build.M[m.name] = m

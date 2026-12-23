@@ -1,4 +1,4 @@
-"""자율주행차 전용 주차장을 블렌더로 만든다.  python build.py <출력 폴더> <글꼴.otf|ttf>
+"""자율주행차 전용 주차장을 블렌더로 만든다.  python build.py <출력 폴더> <글꼴.otf|ttf> <외벽 그림 폴더>
 좌표: 배치(js/lot.js)의 (x 동쪽, y 남쪽)을 블렌더 (x, -y, z 위)로 옮긴다. 치수는 모두 미터."""
 import bpy, bmesh, sys, os, math, json, random
 from mathutils import Vector, Matrix
@@ -6,6 +6,7 @@ from mathutils.geometry import tessellate_polygon
 pi = math.pi
 W, H, TOP, SU, STRIP, YC, YL = 60, 40, 4.8, 2.5, .6, 51.9, 55.1
 XW, XM, XE, YT, YB, BAYS = 2.5, 27.5, 57.5, 2.3, 37.8, [44, 29.5, 15]
+FH = 4
 rowY = lambda r: TOP + SU * (r + .5) + STRIP * (r // 4)
 COLS = [(x, TOP + k * SU + STRIP * (k / 4 - .5)) for k in (4, 8) for x in (9, 20, 34.5, 43, 51.5)]
 NAVY, BLUE = (.012, .02, .045), (.05, .28, 1)
@@ -82,14 +83,14 @@ def text(name, s, x, y, z, size, m, g, face='S', depth=.02, align='CENTER'):
     o.location = (x, -y, z); o.rotation_euler = {'S': (pi / 2, 0, 0), 'N': (pi / 2, 0, pi), 'UP': (0, 0, 0), 'UPW': (0, 0, pi / 2), 'UPE': (0, 0, -pi / 2), 'W': (pi / 2, 0, -pi / 2), 'E': (pi / 2, 0, pi / 2)}[face]; return o
 
 def materials():
-    mat('white', (.80, .81, .83), .38); mat('soft', (.74, .75, .78), .62); mat('floor', (.052, .056, .064), .3); mat('asphalt', (.038, .04, .045), .6); mat('paver', (.42, .43, .45), .55); mat('line', (.86, .87, .88), .45); mat('mute', (.30, .33, .38), .5)
+    mat('white', (.80, .81, .83), .38); mat('soft', (.74, .75, .78), .62); mat('floor', (.052, .056, .064), .3); mat('asphalt', (.038, .04, .045), .6); mat('ramp', (.085, .09, .10), .5); mat('paver', (.42, .43, .45), .55); mat('line', (.86, .87, .88), .45); mat('mute', (.30, .33, .38), .5)
     mat('navy', NAVY, .28); mat('steel', (.10, .115, .14), .32, .85); mat('soil', (.028, .02, .014), .95); mat('grass', (.045, .085, .022), .95); mat('wood', (.36, .19, .09), .45); mat('cloth', (.17, .21, .30), .85); mat('curb', (.5, .51, .53), .7); mat('ground', (.075, .08, .085), .9)
     mat('led', BLUE, .4, 0, 26); mat('lamp', (1, .965, .91), .5, 0, 17); mat('cove', (.80, .88, 1), .5, 0, 9); mat('warm', (1, .74, .46), .5, 0, 13); mat('glow', (.9, .95, 1), .5, 0, 1.9); mat('screen', (.03, .10, .30), .25, 0, .8); mat('pane', (1, .80, .56), .3, 0, .55); mat('pv', (.012, .018, .05), .12, .4)
     mat('glass', (.86, .93, .96), .0, 0, 0, **{'Transmission Weight': 1, 'IOR': 1.02, 'Alpha': .22})
     mat('leaf', (.055, .14, .025), .55, 0, 0, **{'Subsurface Weight': 0}); mat('leaf2', (.10, .19, .035), .55); mat('bark', (.09, .06, .04), .9)
 
 def grain(): # 바닥이 한 장의 판처럼 보이지 않도록 거칠기를 얼룩지게 한다
-    for k, a, b, sc in (('asphalt', .32, .85, .35), ('floor', .2, .42, .5), ('paver', .4, .65, 1.2)):
+    for k, a, b, sc in (('asphalt', .32, .85, .35), ('ramp', .35, .6, .5), ('floor', .2, .42, .5), ('paver', .4, .65, 1.2)):
         n, l = M[k].node_tree.nodes, M[k].node_tree.links; g = n.new('ShaderNodeNewGeometry'); t = n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = sc; t.inputs['Detail'].default_value = 7; t.inputs['Roughness'].default_value = .62; r = n.new('ShaderNodeMapRange'); r.inputs[1].default_value = .36; r.inputs[2].default_value = .64; r.inputs[3].default_value = a; r.inputs[4].default_value = b; l.new(g.outputs['Position'], t.inputs['Vector']); l.new(t.outputs[0], r.inputs[0]); l.new(r.outputs[0], n['Principled BSDF'].inputs['Roughness'])
         if k == 'asphalt': u = n.new('ShaderNodeTexNoise'); u.inputs['Scale'].default_value = 90; u.inputs['Detail'].default_value = 3; h = n.new('ShaderNodeBump'); h.inputs['Strength'].default_value = .22; h.inputs['Distance'].default_value = .02; l.new(g.outputs['Position'], u.inputs['Vector']); l.new(u.outputs[0], h.inputs['Height']); l.new(h.outputs[0], n['Principled BSDF'].inputs['Normal'])
 def shell():
@@ -112,25 +113,28 @@ def shell():
     a, b = offset(P, .5), offset(P, 2.9); L = b + arc(61.7, 47, 1.2, 0, pi, 12)[1:-1] + a[::-1] + arc(-1.7, 47, 1.2, 0, pi, 12)[1:-1]
     sweep('planter', L, [(0, 0), (.03, .1), (.03, .60), (.0, .70), (-.05, .73), (-.12, .73), (-.16, .69), (-.16, .4)], M['white'], 'shell', True, False); sweep('ledPl', L, [(.035, .13), (.035, .165), (.0, .165), (.0, .13)], M['led'], 'light', True); fill('soil', offset(L, -.1, True), .58, M['soil'], 'shell')
     return P, L
-def roof():
+def roof(z0=0, g='roof', gl='lamps'):
     P = [(-.3, 40.2)] + dense([(-.3, 39), (-.3, 6)], 6) + arc(6, 6, 6.3, pi, 1.5 * pi, 18)[1:-1] + dense([(6, -.3), (54, -.3)], 6) + arc(54, 6, 6.3, 1.5 * pi, 2 * pi, 18)[1:-1] + dense([(60.3, 6), (60.3, 40.2)], 6)
-    fill('ceiling', P, 3.5, M['soft'], 'roof', False); fill('deck', P, 3.9, M['soft'], 'roof'); sweep('roofEdge', P, [(0, 3.5), (0, 3.9)], M['soft'], 'roof', True, False)
-    for i in range(1, 12): x = 5 * i; box('beam', x - .11, .2, 3.27, x + .11, 40, 3.5, M['white'], 'roof', .03) if x not in (30,) else None
-    def strip(x0, y0, x1, y1): box('lamp', x0, y0, 3.2, x1, y1, 3.235, M['lamp'], 'lamps'); box('up', x0 + .01, y0 + .01, 3.302, x1 - .01, y1 - .01, 3.31, M['cove'], 'lamps'); box('tray', x0 - .03, y0 - .03, 3.236, x1 + .03, y1 + .03, 3.3, M['steel'], 'roof')
+    fill('ceiling', P, z0 + 3.5, M['soft'], g, False)
+    for i in range(1, 12): x = 5 * i; box('beam', x - .11, .2, z0 + 3.27, x + .11, 40, z0 + 3.5, M['white'], g, .03) if x not in (30,) else None
+    def strip(x0, y0, x1, y1): box('lamp', x0, y0, z0 + 3.2, x1, y1, z0 + 3.235, M['lamp'], gl); box('up', x0 + .01, y0 + .01, z0 + 3.302, x1 - .01, y1 - .01, z0 + 3.31, M['cove'], gl); box('tray', x0 - .03, y0 - .03, z0 + 3.236, x1 + .03, y1 + .03, z0 + 3.3, M['steel'], g)
     for x in (XW, XM, XE):
         for e in (-1.15, 1.15): strip(x + e - .05, 5, x + e + .05, 36)
     for y in (YT, YB): strip(5, y - .05, 55, y + .05)
     for y in (TOP + 2.5, TOP + 7.5, TOP + 13.1, TOP + 18.1, TOP + 23.7, TOP + 28.7): strip(6.2, y - .04, 23.8, y + .04); strip(31.2, y - .04, 53.8, y + .04)
+def top(z0=FH): # 옥상: 태양광과 초지
+    P = rrect(-.3, -.3, 60.3, 40.3, [6.3, 6.3, 1.3, 1.3]); fill('deck', P, z0 + 3.9, M['soft'], 'top'); sweep('roofEdge', P, [(0, z0 + 3.5), (0, z0 + 3.9)], M['soft'], 'top', True, False)
     for i in range(9): # 옥상: 태양광과 초지
-        for j in range(4): x, y = 6 + i * 5.6, 5 + j * 8.4; o = box('pv', x, y, 4.05, x + 4.6, y + 5, 4.09, M['pv'], 'roof'); o.rotation_euler = (0, 0, 0)
-    fill('sedum', offset(P, -.9, True), 3.93, M['grass'], 'roof')
-def columns():
+        for j in range(4): x, y = 6 + i * 5.6, 5 + j * 8.4; o = box('pv', x, y, z0 + 4.05, x + 4.6, y + 5, z0 + 4.09, M['pv'], 'top')
+    fill('sedum', offset(P, -.9, True), z0 + 3.93, M['grass'], 'top')
+def columns(z0=0, g='shell', gl='light'):
     for i, (x, y) in enumerate(COLS):
-        cyl('col', x, y, [(.30, 0), (.30, .1), (.27, .14), (.25, .16), (.25, 2.75), (.27, 2.95), (.36, 3.2), (.55, 3.42), (.7, 3.5)], M['white'], 'shell', 48)
-        for z in (.95, 2.45): cyl('colLed', x, y, [(.25, z), (.262, z + .005), (.262, z + .055), (.25, z + .06)], M['led'], 'light', 48)
-def floor():
-    fill('floor', dense([(0, 47), (0, 6)], 9) + arc(6, 6, 6, pi, 1.5 * pi, 16)[1:-1] + [(6, 0), (54, 0)] + arc(54, 6, 6, 1.5 * pi, 2 * pi, 16)[1:-1] + [(60, 6), (60, 47), (52.5, 47), (52.5, 40), (5.5, 40), (5.5, 47)], 0, M['floor'], 'floor')
-    v, f, z = [], [], .004
+        cyl('col', x, y, [(r, z0 + z) for r, z in [(.30, 0), (.30, .1), (.27, .14), (.25, .16), (.25, 2.75), (.27, 2.95), (.36, 3.2), (.55, 3.42), (.7, 3.5)]], M['white'], g, 48)
+        for z in (.95, 2.45): cyl('colLed', x, y, [(.25, z0 + z), (.262, z0 + z + .005), (.262, z0 + z + .055), (.25, z0 + z + .06)], M['led'], gl, 48)
+def floor(z0=0, g='floor'):
+    if z0: fill('floor', rrect(0, 0, 60, 40, [6, 6, 1, 1]), z0, M['floor'], g)
+    else: fill('floor', dense([(0, 47), (0, 6)], 9) + arc(6, 6, 6, pi, 1.5 * pi, 16)[1:-1] + [(6, 0), (54, 0)] + arc(54, 6, 6, 1.5 * pi, 2 * pi, 16)[1:-1] + [(60, 6), (60, 47), (52.5, 47), (52.5, 40), (5.5, 40), (5.5, 47)], 0, M['floor'], 'floor')
+    v, f, z = [], [], z0 + .004
     def q(x0, y0, x1, y1, w=.1):
         l = math.hypot(x1 - x0, y1 - y0); nx, ny = (y1 - y0) / l * w / 2, -(x1 - x0) / l * w / 2; k = len(v); Z = z + (.0012 if abs(x1 - x0) < abs(y1 - y0) else 0); v.extend([(x0 + nx, y0 + ny, Z), (x1 + nx, y1 + ny, Z), (x1 - nx, y1 - ny, Z), (x0 - nx, y0 - ny, Z)]); f.append((k, k + 1, k + 2, k + 3))
     def rows(x0, x1, r0): # 줄 사이 선은 5 m 칸 단위로 이어진다
@@ -150,16 +154,16 @@ def floor():
             for j in range(k, e, step): q(*D[j], *D[min(e, j + step)], w)
             k = e + int(gap * 10)
     def ring(x0, x1): a, b = min(x0, x1), max(x0, x1); r = 5.6; return arc(a + r, YB - r, r, pi / 2, pi, 14) + arc(a + r, YT + r, r, pi, 1.5 * pi, 14) + arc(b - r, YT + r, r, 1.5 * pi, 2 * pi, 14) + arc(b - r, YB - r, r, 0, pi / 2, 14)
-    R1, R2 = ring(XW, XM), ring(XM, XE); dash(R1 + R1[:1]); dash(R2 + R2[:1]); dash([(XW, 47), (XW, 34)])
+    R1, R2 = ring(XW, XM), ring(XM, XE); dash(R1 + R1[:1]); dash(R2 + R2[:1]); dash([(XW, 47), (XW, 34)] if not z0 else [(XE, 14), (XE, 9)])
     def arrow(x, y, a, s=1):
         c, n = math.cos(a), math.sin(a); k = len(v); T = [(-1.1, -.09), (.25, -.09), (.25, -.36), (1.1, 0), (.25, .36), (.25, .09), (-1.1, .09)]; v.extend([(x + (c * p - n * r) * s, y + (n * p + c * r) * s, z + .001) for p, r in T]); f.append(tuple(range(k, k + 7)))
     for y in (13, 25): arrow(XW + 1.1, y, -pi / 2); arrow(XE - 1.1, y, -pi / 2); arrow(XM + 1.0, y + 2, pi / 2)
     for x in (12, 20): arrow(x, YT + 1.1, 0); arrow(x, YB - .95, pi)
     for x in (47, 37): arrow(x, YT + 1.1, pi); arrow(x, YB - .95, 0)
-    arrow(XW, 44, -pi / 2, 1.3); arrow(56.4, 44, pi / 2, 1.3)
-    o = obj('lines', v, f, M['line'], 'floor'); fixup(o)
+    (arrow(XW, 44, -pi / 2, 1.3), arrow(56.4, 44, pi / 2, 1.3)) if not z0 else None
+    o = obj('lines', v, f, M['line'], g); fixup(o)
     v, f = [], [] # 바닥 인식표: 칸마다 하나씩. 차가 제자리를 확인하는 무늬
-    rnd = random.Random(4); z = .004
+    rnd = random.Random(4); z = z0 + .004
     def tag(x, y, s=.075):
         for i in range(7):
             for j in range(7):
@@ -168,12 +172,53 @@ def floor():
         for m0, s, d, r0 in ((5, 1, 2, 2), (25, -1, 2, 0), (30, 1, 2, 0), (55, -1, 3, 2)):
             if r >= r0:
                 for i in range(d): tag(m0 + s * (5 * i + 4.3), rowY(r))
-    fixup(obj('tags', v, f, M['mute'], 'floor'))
+    fixup(obj('tags', v, f, M['mute'], g))
 def fixup(o):
     b = bmesh.new(); b.from_mesh(o.data)
     for q in b.faces:
         if q.normal.z < 0: q.normal_flip()
     b.to_mesh(o.data); b.free()
+def upper(): # 2층 외벽: 창턱과 유리는 경사로가 드나드는 곳만 비우고, 위쪽 띠는 한 바퀴 돈다
+    z = FH; w0 = [p for p in arc(6, 6, 6, 1.5 * pi, pi, 24) if p[1] > 4.25]; A = dense([(60, 9.1), (60, 39)], 5) + arc(59, 39, 1, 0, pi / 2, 8)[1:-1] + dense([(59, 40), (1, 40)], 5) + arc(1, 39, 1, pi / 2, pi, 8)[1:-1] + dense([(0, 39), (0, 6)], 5)[:-1] + w0[::-1]
+    B = [p for p in arc(6, 6, 6, pi, 1.5 * pi, 24) if p[0] > 3.85][:-1] + dense([(6, 0), (54, 0)], 5) + [p for p in arc(54, 6, 6, 1.5 * pi, 2 * pi, 24)[1:] if p[1] < 4.05]; up = lambda q: [(d, h + z) for d, h in q]
+    w = arc(6, 6, 6, pi, 1.5 * pi, 24); A = A[:-len(w0)] + [p for p in w if p[1] > 4.25]
+    curve = ease((.12, 2.72), (.62, 2.70), (.80, 2.95), (.80, 3.35)) + ease((.80, 3.35), (.80, 3.72), (.70, 3.96), (.36, 3.98))[1:]
+    for P in (A, B):
+        sweep('sill', P, up([(0, 0), (0, .9), (.05, .96), (.28, .96), (.33, .9), (.33, 0)]), M['white'], 'shell2'); sweep('skirt', P, up([(-.012, 0), (-.012, .26), (.01, .26), (.01, 0)]), M['navy'], 'shell2'); sweep('ledIn', P, up([(-.02, .3), (-.02, .335), (.01, .335), (.01, .3)]), M['led'], 'light2'); sweep('glassP', P, up([(.15, .96), (.15, 2.74)]), M['glass'], 'glass2', loop=False)
+        D = dense(P, 2.5); G = offset(D, .16); v, f = [], []; last = (99, 99)
+        for i in range(len(D)):
+            if 0 < i < len(D) - 1 and math.dist(D[i], last) < 1.4: continue
+            a, b = D[max(0, i - 1)], D[min(len(D) - 1, i + 1)]; u = Vector((b[0] - a[0], b[1] - a[1])).normalized(); n = Vector((u.y, -u.x)); c = Vector(G[i]); last = D[i]; k = len(v)
+            for h in (.94, 2.76):
+                for s, t in ((-.028, -.09), (.028, -.09), (.028, .09), (-.028, .09)): q = c + u * s + n * t; v.append((q.x, q.y, h + z))
+            f += [(k, k + 1, k + 5, k + 4), (k + 1, k + 2, k + 6, k + 5), (k + 2, k + 3, k + 7, k + 6), (k + 3, k, k + 4, k + 7)]
+        fix(obj('mullion', v, f, M['steel'], 'shell2'))
+    L = dense(rrect(0, 0, 60, 40, [6, 6, 1, 1], 16), 6, True); sweep('fascia', L, up([(-.08, 2.72)] + curve + [(-.02, 3.98), (-.08, 3.92)]), M['white'], 'shell2', True); sweep('ledOut', L, up([(.655, 2.80), (.70, 2.845), (.735, 2.83), (.69, 2.78)]), M['led'], 'light2', True)
+def rise(y): # js/lot.js의 climb과 같은 곡선
+    u = max(0, min(1, (46 - y) / 34)); e = .09; k = 1 / (1 - e); return FH * (k * u * u / 2 / e if u < e else 1 - k * (1 - u) ** 2 / 2 / e if u > 1 - e else k * (u - e / 2))
+def sweep3(name, P, prof, m, g, loop=True): # 높낮이가 있는 길 [(x, y, z)]
+    R = [offset([p[:2] for p in P], d) for d, h in prof]; n, k = len(P), len(prof); v = [(*R[j][i], P[i][2] + prof[j][1]) for i in range(n) for j in range(k)]; f = [(i * k + j, i * k + (j + 1) % k, (i + 1) * k + (j + 1) % k, (i + 1) * k + j) for i in range(n - 1) for j in range(k if loop else k - 1)]
+    if loop: f += [tuple(range(k)), tuple(range((n - 1) * k, n * k))[::-1]]
+    o = obj(name, v, f, m, g); fix(o); o.data.shade_smooth(); o.data.set_sharp_from_angle(angle=math.radians(35)); return o
+def ramps(): # 서쪽으로 올라가 북서쪽 모퉁이로 들어가고, 동쪽으로 돌아 나와 내려온다
+    W0 = dense([(-7.5, 46), (-7.5, 8.2)], 1) + arc(-1.6, 8.2, 5.9, pi, 1.5 * pi, 14)[1:] + [(.4, 2.3), (2.4, 2.3), (4.1, 2.3)]
+    E0 = [p for p in arc(62.5, 11, 5, pi, 2 * pi, 28)] + dense([(67.5, 11), (67.5, 46)], 1)[1:]
+    for k, P in enumerate((W0, E0)):
+        P = [(x, y, rise(y) if (x < -4.5 or x > 64.5) else FH) for x, y in P]; S = [q for q in P if (q[0] < 2.5 if not k else q[0] > 58.6)]
+        sweep3('rampTop', S, [(2.4, -.004), (-1.8, -.004)], M['ramp'], 'ramp', False)
+        D = [q for q in P if (q[0] < 0 if not k else q[0] > 60.4) and q[2] > .45]; sweep3('rampSlab', D, [(2.56, -.02), (2.56, -.3), (2.1, -.42), (-1.5, -.42), (-1.96, -.3), (-1.96, -.02)], M['white'], 'ramp', False)
+        for a, b, lim in ((2.4, 2.58, 3.7), (-1.98, -1.8, -.15)):
+            Q = [q for q in P if (q[0] <= lim if not k else q[0] > 60.35)]; sweep3('para', Q, [(a, -.3), (a, .86), (a + .04, .9), (b - .04, .9), (b, .86), (b, -.3)], M['white'], 'ramp'); i = a if a > 0 else b; s = -1 if a > 0 else 1; sweep3('ledR', Q, [(i, .30), (i + s * .02, .30), (i + s * .02, .335), (i, .335)], M['led'], 'lightR')
+            o = b if a > 0 else a; sweep3('ledR', Q, [(o, .02), (o - s * .02, .02), (o - s * .02, .05), (o, .05)], M['led'], 'lightR')
+        for y in (14, 21, 28): x = -7.8 if not k else 67.8; h = rise(y) - .4; cyl('pier', x, y, [(.42, 0), (.42, .1), (.34, .16), (.34, h - .5), (.5, h - .2), (.95, h)], M['white'], 'ramp', 36)
+        v, f = [], []; c = [q for q in P if (q[0] < -4 if not k else q[0] > 66)] # 올라가고 내려가는 화살표
+        for i in range(4, len(c) - 4, 9):
+            (x, y, h), s = c[i], 1; n = len(v); T = [(-1.1, -.09), (.25, -.09), (.25, -.36), (1.1, 0), (.25, .36), (.25, .09), (-1.1, .09)]; d = -1 if not k else 1
+            if abs(x - (-7.5 if not k else 67.5)) < .1: v += [(x + r, y + d * p, rise(y + d * p) + .012) for p, r in T]; f.append(tuple(range(n, n + 7)))
+        fixup(obj('rampLines', v, f, M['line'], 'ramp'))
+    for x, t in ((-7.5, '2층 입구'), (67.5, '2층 출구')): # 문틀
+        for d in (-2.75, 2.45): box('gate', x + (d if x < 0 else -d) - .11, 46.6, 0, x + (d if x < 0 else -d) + .11, 46.9, 3.9, M['white'], 'ramp', .05)
+        c = x - .15 if x < 0 else x + .15; box('gate', c - 2.75, 46.55, 3.1, c + 2.75, 46.95, 3.95, M['white'], 'ramp', .1, 3); box('gateS', c - 1.6, 46.92, 3.2, c + 1.6, 46.99, 3.85, M['navy'], 'ramp', .03); text('gateT', t, c, 47.0, 3.52, .42, M['glow'], 'lightR'); box('gateL', c - 2.6, 46.7, 3.075, c + 2.6, 46.76, 3.098, M['led'], 'lightR')
 def lounge():
     P = [(5.75, 40.3), (5.75, 44.2)] + arc(8.75, 44.2, 3, pi, pi / 2, 14)[1:] + dense([(8.75, 47.2), (49.25, 47.2)], 4)[1:] + arc(49.25, 44.2, 3, pi / 2, 0, 14)[1:] + [(52.25, 40.3)]
     Q = P[::-1] # 바깥쪽이 왼쪽이 되도록
@@ -212,43 +257,11 @@ def lounge():
     for i, t in enumerate(('1  곧 도착', '2  비어 있음', '3  2분 뒤')): text('b2', t, 30.6, 40.43, 1.84 - i * .27, .17, M['glow'], 'light', depth=.004, align='LEFT')
     text('k1', '차 부르기', 46.2, 42.73, 1.66, .15, M['glow'], 'light', depth=.004); box('k2', 45.95, 42.716, 1.12, 46.45, 42.726, 1.42, M['led'], 'light')
     for x, r in ((15.8, 1.2), (36.7, 1.2), (25.8, 1.5)): sweep('ringL', arc(x, 43.7, r, 2 * pi, 0, 40)[:-1], [(-.03, 2.75), (.03, 2.75), (.03, 2.82), (-.03, 2.82)], M['warm'], 'light', True)
-def outside():
+def outside(): # 승하차 자리의 보도와 화단. 길과 동네는 town.py
     plaza = [(6, 47.15), (6, 48.2)] + arc(7.75, 48.2, 1.75, pi, pi / 2, 10)[1:] + [(50.25, 49.95)] + arc(50.25, 48.2, 1.75, pi / 2, 0, 10)[1:] + [(52, 47.15)]
     fill('plaza', offset(plaza[::-1], -.14), .13, M['paver'], 'ground'); sweep('curbP', plaza[::-1], [(0, 0), (0, .1), (-.03, .13), (-.15, .13)], M['curb'], 'ground', loop=False)
-    fill('road', [(-300, 47), (0, 47), (5.7, 47), (5.7, 50), (52.3, 50), (52.3, 47), (60, 47), (330, 47), (330, 66), (-300, 66)], -.004, M['asphalt'], 'ground')
-    for x0, x1 in ((-300, -3.2), (63.2, 330)): box('walk', x0, 47.2, -.05, x1, 49.8, .13, M['paver'], 'ground', .03); box('lawn', x0, 30, -.05, x1, 47.2, .1, M['grass'], 'ground')
-    box('walkS', -300, 66, -.05, 330, 71, .13, M['paver'], 'ground', .03); v, f, z = [], [], .003
-    def q(x0, y0, x1, y1): k = len(v); v.extend([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]); f.append((k, k + 1, k + 2, k + 3))
-    x = -290
-    while x < 320: q(x, 57.0, x + 3, 57.12) if False else None; q(x, 61.2, x + 3, 61.32); x += 8
-    q(-300, 57.6, 330, 57.72); q(-300, 57.9, 330, 58.02)
-    for b in BAYS: # 정차 자리: 모서리만 그린 칸
-        for sx in (-1, 1):
-            for sy in (-1, 1): X, Y = b + sx * 3.1, YC + sy * 1.25; q(min(X, X - sx * .9), Y - .05, max(X, X - sx * .9), Y + .05); q(X - .05, min(Y, Y - sy * .6), X + .05, max(Y, Y - sy * .6))
-    for x in (90, 66, -8, -30): # 진행 방향 화살표
-        k = len(v); v.extend([(x - 1.6, YL, z), (x - .3, YL - .45, z), (x - .3, YL - .1, z), (x + 1.4, YL - .1, z), (x + 1.4, YL + .1, z), (x - .3, YL + .1, z), (x - .3, YL + .45, z)]); f.append(tuple(range(k, k + 7)))
-    fixup(obj('roadLines', v, f, M['line'], 'ground'))
-    fill('earth', [(-700, -700), (760, -700), (760, 760), (-700, 760)], -.06, M['ground'], 'ground')
     for b in BAYS: box('bayLed', b - 2.6, 49.952, .05, b + 2.6, 49.962, .08, M['led'], 'light')
     for i in range(15): x = 9.5 + i * 2.8; cyl('bollard', x, 49.72, [(.05, .13), (.05, .75), (.03, .78), (0, .78)], M['steel'], 'shell', 14) if not any(abs(x - b) < 2.7 for b in BAYS) else None
-def city(): # 멀리 보이는 도시: 창마다 불이 켜진 상자
-    n = 64; im = bpy.data.images.new('windows', n * 4, n * 4); px = [0.0] * (n * n * 16 * 4); r = random.Random(9)
-    for i in range(n):
-        for j in range(n):
-            on = r.random() < .30; c = r.choice([(1, .74, .42), (1, .86, .64), (.75, .86, 1)]); k = (r.random() ** 2 * .9 + .1) if on else .012
-            for a in range(4):
-                for b in range(4):
-                    e = 0 < a and 0 < b; p = ((i * 4 + a) * n * 4 + j * 4 + b) * 4; px[p:p + 4] = [*(q * k if e else .008 for q in c), 1]
-    im.pixels = px; im.pack(); m = mat('city', (.05, .055, .07), .5); t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = im; t.interpolation = 'Closest'; b = m.node_tree.nodes['Principled BSDF']; m.node_tree.links.new(t.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1.3
-    q = m.node_tree.nodes; cd = q.new('ShaderNodeCameraData'); mr = q.new('ShaderNodeMapRange'); mr.inputs[1].default_value = 120; mr.inputs[2].default_value = 620; mr.inputs[4].default_value = .8; em = q.new('ShaderNodeEmission'); em.inputs[0].default_value = (.30, .27, .33, 1); em.inputs[1].default_value = .55; mx = q.new('ShaderNodeMixShader'); l = m.node_tree.links; l.new(cd.outputs['View Distance'], mr.inputs[0]); l.new(mr.outputs[0], mx.inputs[0]); l.new(b.outputs[0], mx.inputs[1]); l.new(em.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], q['Material Output'].inputs[0]) # 멀수록 공기에 묻힌다
-    v, f, uv = [], [], []
-    for i in range(330):
-        a = r.random() * 2 * pi; d = 135 + r.random() * 380; x, y = 30 + math.cos(a) * d * 1.15, 25 + math.sin(a) * d; w, l = 9 + r.random() * 16, 9 + r.random() * 16; h = 8 + r.random() ** 2.6 * 95 * min(1, d / 260)
-        if 40 < y < 78 and True or -8 < x < 68 and -10 < y < 72: continue
-        for (p, q) in (((x, y), (x + w, y)), ((x + w, y), (x + w, y + l)), ((x + w, y + l), (x, y + l)), ((x, y + l), (x, y))):
-            k = len(v); L = math.dist(p, q); u0 = r.randrange(n) / n; v0 = r.randrange(n) / n; du, dv = round(L / 1.5) / n, round(h / 3) / n; v += [(*p, 0), (*q, 0), (*q, h), (*p, h)]; uv += [(u0, v0), (u0 + du, v0), (u0 + du, v0 + dv), (u0, v0 + dv)]; f.append((k, k + 1, k + 2, k + 3))
-        k = len(v); v += [(x, y, h), (x + w, y, h), (x + w, y + l, h), (x, y + l, h)]; uv += [(0, 0)] * 4; f.append((k, k + 1, k + 2, k + 3))
-    fix(obj('city', v, f, m, 'city', uvs=uv))
 # ---------- 식물 ----------
 def leaves(name, n, shape, size, seed, m): # 잎 한 장은 가운데가 접힌 면 두 쌍
     r = random.Random(seed); v, f, c = [], [], []
@@ -275,14 +288,14 @@ def plants(L):
         limb(Vector((0, 0, 0)), Vector((.03, 0, 1)), 2.1, .11, 4)
         d = bpy.data.meshes.new('trunk'); d.from_pydata(v, [], f); d.materials.append(M['bark']); d.shade_smooth(); T = bpy.data.objects.new('trunk%d' % seed, d)
         def s(r): p = r.choice(tips); o = Vector((r.gauss(0, .3), r.gauss(0, .3), r.gauss(0, .24))); return p + o, o + Vector((0, 0, .3))
-        return T, leaves('crown%d' % seed, 5200, s, .2, seed, M['leaf'])
+        return T, leaves('crown%d' % seed, 2900, s, .27, seed, M['leaf'])
     T = [tree(11), tree(12)]; r = random.Random(5); put = []; lib = group('plants')
     mid = offset(L, -1.2, True); D = dense(L, .62, True)
     for e, n in ((-.5, 1), (-1.15, 1), (-1.8, 1)):
         for i, (x, y) in enumerate(offset(D, e, True)):
             if r.random() < .13: continue
             put.append((r.choices([0, 1, 2], [5, 4, 2 if e > -1.5 else 0])[0], x + r.gauss(0, .08), y + r.gauss(0, .08), .55, r.random() * 6.28, .8 + r.random() * .45))
-    trees = [(x, 68.4) for x in range(-118, 170, 13)] + [(x, 44) for x in (-10, -22, -36, 71, 83, 97)] + [(-9, 20), (-12, 4), (70, 18), (72, 2), (10, -9), (26, -11), (44, -9), (60, -12)]
+    import town; trees = town.trees(r)
     for i, (x, y) in enumerate(trees): put.append((3 + i % 2, x, y, 0, r.random() * 6.28, .9 + r.random() * .3))
     for i, (k, x, y, z, a, s) in enumerate(put):
         for src in ([kinds[k]] if k < 3 else T[k - 3]): o = bpy.data.objects.new(src.name + '.i', src.data); o.matrix_world = Matrix.Translation((x, -y, z)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Scale(s, 4); lib.objects.link(o)
@@ -292,8 +305,8 @@ def world(el=1.6, rot=285, k=.34):
     try: s.sky_type = 'MULTIPLE_SCATTERING'
     except Exception as e: print('sky', e)
     s.sun_elevation = math.radians(el); s.sun_rotation = math.radians(rot); s.sun_disc = False; w.node_tree.links.new(s.outputs[0], n['Background'].inputs[0]); n['Background'].inputs[1].default_value = k
-def build(font):
-    global FONT; new(); FONT = bpy.data.fonts.load(font); materials(); grain(); P, L = shell(); roof(); columns(); floor(); lounge(); outside(); city(); pl = plants(L); world(); return pl
+def build(font, tex):
+    global FONT; new(); FONT = bpy.data.fonts.load(font); materials(); grain(); P, L = shell(); roof(); columns(); floor(); upper(); roof(FH, 'roof2', 'lamps2'); top(); columns(FH, 'shell2', 'light2'); floor(FH, 'floor2'); ramps(); lounge(); outside(); import town; town.mats(tex); town.ground(); town.lines(); town.furniture(); town.neighbours(); pl = plants(L); world(); return pl
 if __name__ == '__main__':
-    out, font = [os.path.abspath(p) for p in sys.argv[-2:]]; os.makedirs(out, exist_ok=True); build(font); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'hub.blend'), compress=True)
+    sys.modules['build'] = sys.modules['__main__']; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); out, font, tex = [os.path.abspath(p) for p in sys.argv[-3:]]; os.makedirs(out, exist_ok=True); build(font, tex); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'hub.blend'), compress=True)
     print('objects', len(bpy.data.objects), 'tris', sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'))
