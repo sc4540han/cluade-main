@@ -126,7 +126,7 @@ function frame(now) {
 const script = s => new Promise((ok, no) => { const e = document.createElement('script'); e.src = s; e.onload = ok; e.onerror = no; document.head.append(e); }), bar = p => $('bar').style.setProperty('--p', p);
 (async () => {
   try {
-    await Promise.all([script('assets/place.js').then(() => bar(.3)), script('../assets/cars.js'), script('../assets/person.js')]); for (let i = 0; i < 600; i++) fleet.step(.05); view = new HubView(cv, L, { low }); view.speed = 1; self.HUB = { view, fleet, setView }; await view.load(p => bar(.4 + p * .6)); if (q.get('v')) setView(q.get('v')); requestAnimationFrame(frame); setTimeout(() => $('load').classList.add('off'), 150);
+    await Promise.all([script('assets/place.js').then(() => bar(.3)), script('../assets/cars.js'), script('../assets/person.js')]); for (let i = 0; i < 600; i++) fleet.step(.05); view = new HubView(cv, L, { low, hq: q.has('hq') }); view.speed = 1; self.HUB = { view, fleet, setView }; await view.load(p => bar(.4 + p * .6)); if (q.get('v')) setView(q.get('v')); requestAnimationFrame(frame); setTimeout(() => $('load').classList.add('off'), 150);
   } catch (e) { console.error(e); $('loadT').textContent = '3D 화면을 열지 못했습니다. 브라우저의 WebGL 설정을 확인해 주세요'; $('bar').remove(); }
 })();
 </script>
