@@ -6,6 +6,7 @@ const srv = http.createServer((q, r) => fs.readFile(path.join(R, decodeURI(q.url
   await p.addInitScript('self.SNAP=1;self.SEED=5'); await p.goto(`http://localhost:${srv.address().port}/road/index.html`); await ok('열기', async () => { await ready(); return true; });
   await ok('달리기', async () => { await p.waitForFunction('S.t>3', null, { timeout: 60000 }); return true; });
   await ok('가로 넘침 없음', () => p.evaluate('document.documentElement.scrollWidth<=innerWidth'));
+  await ok('보조 화면이 비지 않음', () => p.evaluate(async () => { const s = [...document.querySelectorAll('.pane:not(.main) canvas')]; for (let k = 0; k < 6; k++) { await new Promise(r => requestAnimationFrame(r)); for (const c of s) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 400) if (d[i] + d[i + 1] + d[i + 2] > 20) n++; if (n < d.length / 400 * .5) return false; } } return s.length === 3; }));
   await ok('밤', async () => { await p.selectOption('#time', 'night'); return p.evaluate('V.time==="night"'); });
   await ok('화면 바꾸기', async () => { await p.evaluate('document.querySelector(".pane[data-v=map] button").click()'); return p.evaluate('document.querySelector(".pane.main").dataset.v==="map"'); });
   await ok('목적지 고르기', () => p.evaluate(() => { const g = S.net.home.filter(g => Math.hypot(g.X[9] - S.ego.x, g.Y[9] - S.ego.y) > 200); let n = 0; for (const h of g.slice(0, 20)) { V.onPick([h.X[9], h.Y[9], 'map']); if (Math.hypot(S.ego.dst.x - h.X[9], S.ego.dst.y - h.Y[9]) < 30) n++; } return n > 12; }));

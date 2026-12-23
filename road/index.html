@@ -20,6 +20,7 @@ button:hover:not(:disabled){background:#33393c}button:disabled{opacity:.38;curso
 .pane{position:relative;overflow:hidden;grid-column:2}.pane.main{grid-area:1/1/4/2}
 .pane::after,#hud::after{content:"";position:absolute;inset:0;border-radius:14px;box-shadow:0 0 0 24px var(--bg);pointer-events:none}
 .pane button{position:absolute;inset:0;width:100%;height:100%;border-radius:14px;background:linear-gradient(#0000 62%,#000b);align-items:end;justify-content:start;padding:0 14px 12px;font-weight:600;font-size:15px;pointer-events:auto;z-index:1}.pane button:hover:not(:disabled){background:linear-gradient(#fff1,#fff1 62%,#000b)}.pane button:focus-visible{outline-offset:-4px}.pane.main button{display:none}
+#stage .pane canvas{width:100%;height:100%;border-radius:14px;pointer-events:none}.pane.main canvas{display:none!important}
 #hud{position:absolute;inset:0 calc(clamp(220px,23vw,340px) + 10px) 0 0;overflow:hidden;pointer-events:none;container-type:inline-size;background:linear-gradient(#0b0d0ec7,#0b0d0e00 190px),linear-gradient(0deg,#0b0d0eb8,#0b0d0e00 170px);display:flex;flex-direction:column;justify-content:space-between;padding:22px 24px}
 #badge{max-width:440px}#badge b{display:block;font-size:clamp(26px,4cqw,38px);font-weight:700;letter-spacing:-.035em;line-height:1.2}#badge span{display:block;font-size:16px;color:#dfe3e3;margin-top:3px}
 #prog{height:4px;border-radius:2px;background:#ffffff3d;margin-top:14px;overflow:hidden;max-width:300px}#prog i{display:block;height:100%;background:var(--hot);border-radius:2px;transform-origin:0 0}
