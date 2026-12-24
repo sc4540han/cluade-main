@@ -1,0 +1,2 @@
+# 한 폴더로 묶는다(저장소의 ../assets, ../js를 함께 쓰는 파일은 lib/로, 전국 조각은 assets/kr로).  dist.sh <출력 폴더>
+set -e; r=$(cd "$(dirname "$0")/.." && pwd); mkdir -p "$1"/{js,assets/kr,lib}; cp "$r"/js/*.js "$1/js/"; cp "$r"/assets/{brain,brain-hw,font}.js "$1/assets/"; cp "$r"/assets/kr/* "$1/assets/kr/"; cp "$r"/../js/three.bundle.js "$r"/../assets/{cars,person,trees,textures}.js "$1/lib/"; sed 's#</style></head><body>#</style></head><body data-assets="lib/" data-js="lib/">#' "$r/index.html" > "$1/index.html"; du -sh "$1"

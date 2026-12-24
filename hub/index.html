@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>자율주행 전용 주차장</title>
+<meta name="claude:search" content="딥러닝 자율주행차만 드나드는 전용 주차장 3D 시뮬레이터. 60×40m 두 층에 2.5×5m 칸 216개, 경사로, 일방통행 순환로, 원통형 기둥, 건물 밖 승하차 구역. 차를 보내고 부르면 신경망이 직접 몰아 세우고 꺼내 온다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:light;--bg:#e9edf8;--card:#fff;--ink:#101b3d;--sub:#4a5678;--line:#cdd5ea;--navy:#14224d;--blue:#1f4fe0;--f:"Hub Sans",Pretendard,"Noto Sans KR",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.65 var(--f);font-variant-numeric:tabular-nums;word-break:keep-all;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p,dl,dd,ul,figure{margin:0;padding:0}ul{list-style:none}
+button{font:600 15px/1 var(--f);color:inherit;border:0;background:none;min-height:44px;padding:0 14px;border-radius:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid #6f9bff;outline-offset:2px}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stage{position:relative;height:100svh;min-height:560px;max-height:1100px;background:#0b1020;color:#fff;overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;outline-offset:-4px}#view:active{cursor:grabbing}
+.top{position:absolute;inset:0 0 auto;padding:max(18px,env(safe-area-inset-top)) 24px 60px;display:flex;justify-content:space-between;gap:20px;align-items:flex-start;pointer-events:none;background:linear-gradient(#070b18cc,#070b1800);transition:opacity .4s}
+h1{font-weight:700;font-size:clamp(22px,2.4vw,32px);line-height:1.25;letter-spacing:-.03em}
+.live{display:flex;gap:22px;text-align:right}.live div{display:flex;flex-direction:column}.live dt{white-space:nowrap;font-size:14px;color:#c8d2ee;line-height:1.4;order:2}.live dd{font-size:clamp(22px,2.2vw,30px);font-weight:700;letter-spacing:-.03em;line-height:1.2}
+.bottom{position:absolute;inset:auto 0 0;padding:70px 24px max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 20px;align-items:end;pointer-events:none;background:linear-gradient(#070b1800,#070b18d9)}
+.bottom>*{pointer-events:auto}
+.say{pointer-events:none!important;font-size:16px;line-height:1.5;max-width:34em;min-height:3em;display:flex;flex-direction:column;justify-content:flex-end}.say b{font-weight:600}
+.views{display:flex;gap:2px;background:#0d1530e6;border-radius:16px;padding:5px;overflow-x:auto;scrollbar-width:none}.views::-webkit-scrollbar{display:none}.views button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.acts{display:flex;gap:8px;align-items:center;justify-content:flex-end}.acts button{background:#0d1530e6}.acts .go{background:var(--blue);padding:0 20px}.acts .sq{width:46px;padding:0}
+.head{grid-column:1/-1;display:flex;justify-content:space-between;align-items:end;gap:12px;pointer-events:none!important}.head .views{pointer-events:auto;flex:none}.head .views[hidden]{display:none}.head .views button{min-width:52px}.views{justify-self:start;max-width:100%}
+@media(hover:hover){.acts button:hover:not(:disabled),.views button:hover:not([aria-pressed=true]){background:#26356b}.acts .go:hover:not(:disabled){background:#3d6af0}}
+.tag{position:absolute;left:0;top:0;background:var(--navy);border-radius:9px;padding:5px 11px;font-size:14px;font-weight:600;line-height:1.4;white-space:nowrap;pointer-events:none;will-change:transform}
+#card{position:absolute;right:24px;top:110px;width:264px;background:#fff;color:var(--ink);border-radius:18px;padding:16px 16px 14px}#card[hidden]{display:none}#card h2{font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.3;padding-right:40px}#card p{font-size:15px;color:var(--sub);margin:3px 0 12px;min-height:1.6em}#card .two{display:flex;gap:8px}#card .two button{flex:1;background:#e6ebf9}#card .two .go{background:var(--blue);color:#fff}#x{position:absolute;right:6px;top:6px;width:44px;padding:0}
+#load{position:absolute;inset:0;background:#0b1020 center/cover;display:grid;place-content:end start;padding:32px 24px;gap:10px;font-weight:600;transition:opacity .6s}#load i{display:block;width:220px;height:4px;border-radius:2px;background:#fff3;overflow:hidden}#load i::after{content:"";display:block;height:100%;width:100%;background:#fff;transform-origin:0 0;transform:scaleX(var(--p,0));transition:transform .3s}#load.off{opacity:0;pointer-events:none}
+.stage.film .top,.stage.film .tag{opacity:0}
+main{max-width:1120px;margin:0 auto;padding:72px 24px 90px;display:grid;gap:76px}
+main h2{font-size:clamp(25px,3vw,36px);font-weight:700;letter-spacing:-.035em;line-height:1.3;color:var(--navy);text-wrap:balance}main p{color:var(--sub);max-width:44em}
+.cmp{display:grid;grid-template-columns:5fr 6fr;gap:44px;align-items:center}.cmp p{margin-top:14px}
+.bars{display:grid;gap:20px}.bars div{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline}.bars span{font-size:15px;color:var(--sub)}.bars b{font-size:24px;font-weight:700;letter-spacing:-.03em}.bars i{grid-column:1/-1;height:12px;border-radius:0 4px 4px 0;background:#a9b7dc;width:calc(var(--v)/180*100%)}.bars .us i{background:var(--blue)}.bars .no i{background:repeating-linear-gradient(135deg,#c5cee6 0 5px,transparent 5px 10px);box-shadow:inset 0 0 0 1px #a9b7dc}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:26px}.pics figure:first-child,.pics figure:last-child{grid-column:1/-1}.pics img{display:block;width:100%;height:auto;border-radius:16px;background:#cdd5ea}figcaption{font-size:15px;color:var(--sub);margin-top:8px}
+.spec{border-top:2px solid var(--navy);margin-top:26px}.spec div{display:grid;grid-template-columns:11em 9.5em 1fr;gap:6px 20px;padding:15px 0;border-bottom:1px solid var(--line);align-items:baseline}.spec dt{font-weight:600}.spec dd:nth-of-type(1){font-weight:700;color:var(--blue)}.spec dd:nth-of-type(2){color:var(--sub)}
+.note{font-size:15px}.note li{color:var(--sub);padding-left:1em;text-indent:-1em;margin-top:6px}.note li::before{content:"·";display:inline-block;width:1em;text-indent:0}
+@media(max-width:760px){
+ .stage{height:calc(100svh - 40px)}.top{padding:max(14px,env(safe-area-inset-top)) 16px 50px}.live{gap:14px}.live dd{font-size:20px}h1{font-size:21px;max-width:7.5em}
+ .bottom{padding:50px 12px max(12px,env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr);gap:10px}.say{padding:0 4px}.views{padding:4px}.views button{flex:1 0 auto;padding:0 8px;font-size:14px;letter-spacing:-.02em}.acts{justify-content:stretch}.acts .go{flex:1}
+ #card{right:12px;left:12px;top:auto;bottom:186px;width:auto}main{padding:48px 16px 72px;gap:56px}.cmp{grid-template-columns:minmax(0,1fr);gap:26px}.pics{grid-template-columns:minmax(0,1fr)}.spec div{grid-template-columns:1fr auto}.spec dd:nth-of-type(2){grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="stage" id="stage" aria-label="주차장 3D 화면">
+  <canvas id="view" tabindex="0" aria-label="주차장. 끌어서 돌리고, 차를 누르면 고를 수 있습니다"></canvas>
+  <div class="top"><h1>자율주행 전용 주차장</h1><dl class="live"><div><dd id="nIn">0</dd><dt>세워 둔 차</dt></div><div><dd id="nMove">0</dd><dt>움직이는 차</dt></div><div><dd id="nHit">0</dd><dt>접촉</dt></div></dl></div>
+  <div id="tags" aria-hidden="true"></div>
+  <div id="card" hidden><h2 id="cName"></h2><button id="x" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><p id="cText"></p><div class="two"><button class="go" id="call">차 부르기</button><button id="follow">따라가기</button></div></div>
+  <div class="bottom"><div class="head"><p class="say" id="say" role="status"></p><div class="views" id="floors" role="group" aria-label="층"><button data-f="1" aria-pressed="false">1층</button><button data-f="2" aria-pressed="true">2층</button></div></div>
+    <div class="views" role="group" aria-label="시점" id="views"></div>
+    <div class="acts"><button class="sq" id="play" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><button id="fast" aria-label="배속">1배속</button><button id="path" aria-pressed="true">경로 끄기</button><button class="go" id="send">차 보내기</button></div></div>
+  <div id="load"><span id="loadT">주차장을 여는 중입니다</span><i id="bar"></i></div>
+</section>
+<main>
+  <section class="cmp"><div><h2>같은 땅에 사람 기준 72대, 여기는 층마다 108대</h2><p>사람이 문을 열 일이 없으니 차를 두세 줄로 겹쳐 세우고 통로를 줄였습니다. 안쪽 차를 부르면 앞차가 스스로 비켜 줍니다. 두 층을 합치면 216대입니다.</p><p class="note" style="font-size:15px">참고한 그림에는 한 층에 약 180대라고 적혀 있습니다. 하지만 칸만 2,250㎡로 땅(2,400㎡)의 94%라 통로가 나오지 않습니다. 그림에 실제로 그려진 차는 91대입니다.</p></div>
+    <div class="bars" role="img" aria-label="60×40미터 한 층에 세울 수 있는 차. 사람 기준 72대, 이 주차장 108대, 그림에 적힌 수 180대"><div style="--v:72"><span>사람이 모는 주차장, 통로 6m</span><b>72대</b><i></i></div><div class="us" style="--v:108"><span>이 주차장 한 층, 통로 5m</span><b>108대</b><i></i></div><div class="no" style="--v:180"><span>그림에 적힌 수, 통로 없음</span><b>180대</b><i></i></div></div></section>
+  <section><h2>블렌더로 그린 장면</h2><div class="pics" id="pics"></div></section>
+  <section><h2>설계 수치</h2><dl class="spec">
+    <div><dt>주차 칸</dt><dd>2.5 × 5.0m</dd><dd>모두 후진으로 들어가 앞으로 나옵니다. 그래서 통로가 좁아도 됩니다.</dd></div>
+    <div><dt>차로</dt><dd>5.0m 일방통행</dd><dd>그림의 기준인 3.5m보다 넓습니다. 마주 오는 차가 없습니다.</dd></div>
+    <div><dt>곡률 반경</dt><dd>모퉁이 6m</dd><dd>외벽과 위쪽 모퉁이는 그림의 기준인 6m입니다. 아래쪽 모퉁이는 5m쯤이고, 칸과 정차 자리로 드나들 때는 4.2m까지 꺾습니다.</dd></div>
+    <div><dt>경사로</dt><dd>기울기 약 13%</dd><dd>서쪽으로 올라가 동쪽으로 내려옵니다. 층 높이는 4m이고, 건물 양옆에 폭 4.5m쯤의 땅을 더 씁니다.</dd></div>
+    <div><dt>기둥</dt><dd>지름 0.5m, 층마다 10개</dd><dd>8.5~14.5m 간격입니다. 원통이라 라이다에 모서리가 잡히지 않습니다.</dd></div>
+    <div><dt>승하차 구역</dt><dd>건물 밖 3자리</dd><dd>사람은 여기까지만 오고, 주차장 안에는 들어가지 않습니다.</dd></div>
+    <div><dt>바닥 인식표</dt><dd>층마다 98칸</dd><dd>차가 제자리를 확인하는 무늬를 본뜬 것입니다. 위쪽 한 줄짜리 10칸에는 없습니다.</dd></div></dl></section>
+  <section><h2>차는 이렇게 움직입니다</h2><p style="margin-top:14px">모든 차의 핸들과 페달은 신경망 하나가 맡습니다. 앞서 만든 주차 시뮬레이터에서 배운 차를 이 주차장에서 더 훈련했습니다. 관제는 길을 정하고 앞자리를 맡아 둘 뿐, 차를 직접 움직이지 않습니다.</p><ul class="note" style="margin-top:16px" id="notes"></ul></section>
+</main>
+<script src="js/three.bundle.js"></script><script src="assets/font.js"></script>
+<script src="../js/core.js"></script><script src="../js/brain.js"></script><script src="../js/ragdoll.js"></script><script src="js/lot.js"></script><script src="js/fleet.js"></script><script src="assets/brain.js"></script><script src="js/view.js"></script>
+<script>
+const $ = i => document.getElementById(i), L = Lot.make(Core), Fleet = FleetKit.make(Core, Brain, L), fleet = new Fleet({ seed: 1 + Math.floor(Math.random() * 1e6) }); fleet.w = Float64Array.from(ASSETS.brain.w);
+if (ASSETS.font) { const f = new FontFace('Hub Sans', `url(data:font/woff2;base64,${ASSETS.font})`, { weight: '45 920' }); f.load().then(q => document.fonts.add(q)).catch(() => { }); }
+const q = new URLSearchParams(location.search), low = q.has('low') || matchMedia('(pointer:coarse)').matches || innerWidth < 760, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+$('pics').innerHTML = [['front', '승하차 구역. 손님은 여기서 내리고, 빈 차가 혼자 들어갑니다', 1920, 960], ['aisle', '1층 통로. 빈칸을 지나쳤다가 후진으로 들어갑니다', 1280, 720], ['ramp', '2층으로 올라가는 경사로', 1280, 720], ['above', '지붕을 걷어 낸 2층', 1920, 1080]].map(([n, t, w, h]) => `<figure><img src="assets/${n}.jpg" width="${w}" height="${h}" loading="lazy" alt=""><figcaption>${t}</figcaption></figure>`).join('');
+$('notes').innerHTML = NOTES().map(t => `<li>${t}</li>`).join(''); $('load').style.backgroundImage = 'linear-gradient(#0b102000,#0b1020e0),url(assets/front.jpg)';
+function NOTES() { return ['훈련을 마친 뒤 24시간 분량을 돌려 보았습니다. 1,084대가 들어가고 1,099대가 나오는 동안 접촉도, 멈춰 선 차를 도와준 일도 없었습니다.', '차를 쉴 새 없이 부르는 시험도 12시간 분량을 했습니다. 역시 접촉과 도움 모두 없었지만, 승하차 자리가 3곳이라 부른 차가 오기까지 평균 26분쯤 걸렸습니다.', '화면 속 시뮬레이션입니다. 실제 차나 실제 주차장에서 시험한 것이 아닙니다.', '차의 위치 오차는 몇 cm 크기의 흔들림으로 흉내 냈습니다.', '차체는 폭 1.8m 승용차 하나로 계산하고, 겉모습만 여러 가지로 보여 줍니다.']; }
+const VIEWS = [['air', '조감도'], ['chase', '따라가기'], ['curb', '승하차'], ['in', '기둥 사이'], ['top', '평면'], ['film', '영화']]; $('views').innerHTML = VIEWS.map(([k, n]) => `<button data-v="${k}" aria-pressed="${k === 'air'}">${n}</button>`).join('');
+const TAGS = [['승하차 구역', 29.5, 4.4, 50.4], ['1층 입구', 2.7, 4.4, 47.2], ['1층 출구', 56.3, 4.4, 47.2], ['2층 입구', -7.6, 4.2, 46.8], ['2층 출구', 67.6, 4.2, 46.8]].map(([n, x, y, z]) => { const e = document.createElement('div'); e.className = 'tag'; e.textContent = n; $('tags').append(e); return [e, x, y, z]; });
+let view, speed = 1, run = true, acc = 0, last = 0, sayT = 0;
+function setView(m) { if (m === 'chase' && !fleet.cars.has(view.focus)) view.focus = (fleet.moving.find(c => c.state === 'store' || c.state === 'call') || fleet.moving[0] || fleet.arrive() || [...fleet.cars.values()][0]).id; if (m !== view.mode && m !== 'air' && m !== 'top') Object.assign(view.orb[m] || {}, { az: 0, el: 0 }); view.mode = m; view.sw = 0; if (m === 'film') view.shot = null; $('stage').classList.toggle('film', m === 'film'); $('floors').hidden = m !== 'air' && m !== 'top'; document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === m)); }
+$('views').onclick = e => { const b = e.target.closest('button'); if (b) { setView(b.dataset.v); b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } };
+function setFloor(n) { view.fl = n; document.querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.f === n)); }
+$('floors').onclick = e => { const b = e.target.closest('button'); if (b) { setFloor(+b.dataset.f); view.pick = null; } };
+const ICON = { stop: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>', go: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>' };
+$('play').onclick = () => { run = !run; $('play').innerHTML = run ? ICON.stop : ICON.go; $('play').setAttribute('aria-label', run ? '일시정지' : '다시 움직이기'); };
+$('fast').onclick = () => { speed = speed === 1 ? 4 : speed === 4 ? 16 : 1; $('fast').textContent = speed + '배속'; };
+$('path').onclick = () => { view.paths = !view.paths; $('path').textContent = view.paths ? '경로 끄기' : '경로 켜기'; $('path').setAttribute('aria-pressed', view.paths); };
+let hint = '', hintT = 0; const tell = t => { hint = t; hintT = performance.now() + 5000; };
+$('send').onclick = () => { if (!run) $('play').click(); const c = fleet.arrive(); if (!c) return tell('승하차 자리가 차 있습니다. 잠시 뒤에 다시 눌러 주세요'); view.focus = view.pick = c.id; if (view.mode !== 'air' && view.mode !== 'top') setView('chase'); };
+$('x').onclick = () => { view.pick = null; }; $('follow').onclick = () => { view.focus = view.pick; setView('chase'); }; $('call').onclick = () => { if (!run) $('play').click(); fleet.ask(fleet.cars.get(view.pick)); };
+// 끌기, 두 손가락 확대, 누르기
+const P = new Map(), cv = $('view'); let moved = 0, pinch = 0;
+cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) moved = 0; pinch = 0; };
+cv.onpointermove = e => { const p = P.get(e.pointerId); if (!p || !view) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; P.set(e.pointerId, [e.clientX, e.clientY]); const o = view.orb[view.mode]; moved += Math.abs(dx) + Math.abs(dy); if (!o) return; if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; return; } o.az += dx * (view.mode === 'air' ? .3 : .35); if (e.pointerType === 'mouse' || view.mode === 'top') o.el = Math.max(view.mode === 'air' ? 14 : -85, Math.min(86, o.el + dy * .25)); };
+cv.onpointerup = cv.onpointercancel = e => { const tap = P.has(e.pointerId) && P.size === 1 && moved < 8 && e.type === 'pointerup'; P.delete(e.pointerId); pinch = 0; if (tap && view && view.mode !== 'film') { const r = cv.getBoundingClientRect(), c = view.ray(e.clientX - r.left, e.clientY - r.top); view.pick = c ? c.id : null; } };
+const zoom = k => { const o = view && view.orb[view.mode]; if (o) o.k = Math.max(.35, Math.min(1.5, o.k * k)); };
+cv.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(Math.exp(e.deltaY * .004)); } }, { passive: false }); cv.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+cv.onkeydown = e => { const o = view && view.orb[view.mode], k = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key]; if (o && k) { e.preventDefault(); o.az += k[0]; o.el = Math.max(view.mode === 'air' ? 14 : -85, Math.min(86, o.el + k[1])); } if (e.key === '+' || e.key === '=') zoom(.9); if (e.key === '-') zoom(1.1); };
+const NAME = { arrive: '승하차 자리로 가는 중', drop: '손님이 내리는 중', store: '빈칸으로 가는 중', move: '안쪽 차에 길을 비켜 주는 중', call: '손님에게 가는 중', pickup: '손님이 타는 중', leave: '주차장을 떠나는 중' }, set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+function ui(t) {
+  let n = 0; for (const c of fleet.cars.values()) if (c.state === 'parked') n++; set($('nIn'), n + '대'); set($('nMove'), fleet.cars.size - n + '대'); set($('nHit'), fleet.stats.contact + '번'); set($('say'), t < hintT ? hint : fleet.log[0] ? fleet.log[0].text : '차를 누르면 부르거나 따라갈 수 있습니다');
+  const c = fleet.cars.get(view.pick), on = !!c && view.mode !== 'film'; $('card').hidden = !on; if (on) { set($('cName'), c.state === 'parked' ? fleet.name(c.slot) + ' 칸의 차' : NAME[c.state]); set($('cText'), c.state === 'parked' ? (c.called ? (c.slot.d && c.slot.q.slots.slice(0, c.slot.d).some(s => fleet.hold[s.id]) ? '앞차가 비켜 주면 출발합니다' : '승하차 자리가 나면 출발합니다') : c.slot.d ? `앞에서 ${c.slot.d + 1}번째에 세워 두었습니다` : '바로 나올 수 있는 자리입니다') : `시속 ${(Math.abs(c.v || 0) * 3.6).toFixed(0)}km${c.dir < 0 && Math.abs(c.v) > .05 ? ', 후진' : ''}`); $('call').disabled = c.state !== 'parked' || !!c.called; set($('call'), c.called ? '부르는 중' : '차 부르기'); }
+}
+// 따라가던 차가 주차를 마치면, 승하차 자리에서 손님을 내리는 다음 차로 옮겨 간다
+let seen = [0, ''], doneAt = 0, level = 0;
+function relay() {
+  const pk = fleet.cars.get(view.pick), lv = pk && pk.state !== 'parked' && pk.x > 0 && pk.x < 60 && pk.y < 40 ? (pk.z > 2 ? 2 : 1) : 0; if (lv && lv !== level && (view.mode === 'air' || view.mode === 'top') && lv !== view.fl) setFloor(lv); level = lv; // 고른 차가 들어간 층을 보여 준다
+  if (view.mode !== 'chase') { seen = [0, '']; doneAt = 0; return; } const c = fleet.cars.get(view.focus);
+  if (seen[0] === view.focus && !doneAt && (!c || c.state === 'parked' && seen[1] !== 'parked')) { doneAt = view.t; if (c) tell('주차를 마쳤습니다. 다음 손님의 차로 넘어갑니다'); } if (seen[0] !== view.focus) doneAt = 0; seen = [view.focus, c ? c.state : ''];
+  if (!doneAt || view.t - doneAt < (c ? 1.6 : 0)) return; const all = [...fleet.cars.values()].filter(q => q.id !== view.focus), n = all.filter(q => q.state === 'drop').sort((a, b) => b.until - a.until)[0] || all.filter(q => q.state === 'arrive').sort((a, b) => a.x - b.x)[0] || fleet.arrive(); if (!n) return; // 자리가 날 때까지 기다린다
+  if (view.pick === view.focus) view.pick = null; view.focus = n.id; view.last = null; view.sw = 0; view.cs = n.state === 'drop' ? 1 : 0; doneAt = 0; seen = [n.id, n.state]; if (n.state === 'drop') n.until = Math.max(n.until, fleet.t + 5);
+}
+// 화면이 버거우면 해상도를 조금씩 낮춘다
+let slow = 0, quick = 0, vis = true; new IntersectionObserver(e => { vis = e[0].isIntersecting; last = 0; }).observe($('stage'));
+function frame(now) {
+  requestAnimationFrame(frame); if (!vis || document.hidden) { last = 0; return; } const raw = last ? (now - last) / 1000 : 1 / 60, dt = Math.min(.1, raw); last = now;
+  if (run) { acc += dt * speed; let n = 0; while (acc >= .05 && n++ < 40) { for (const c of fleet.cars.values()) if (c.state !== 'parked' || c.was) c.was = c.state === 'parked' ? null : { x: c.x, y: c.y, th: c.th, steer: c.steer, z: c.z, pitch: c.pitch }; fleet.step(.05); acc -= .05; } if (n > 39) acc = 0; }
+  if (raw > .034) { slow++; quick = 0; } else { slow = Math.max(0, slow - .5); quick++; } if (slow > 40 && view.scale > .55) { view.scale = Math.max(.55, view.scale - .12); slow = 0; }
+  relay(); view.speed = run ? speed : 0; view.size(cv.clientWidth, cv.clientHeight); view.draw(fleet, run ? acc / .05 : 1, dt); if (now - sayT > 120) { sayT = now; ui(now); }
+  const show = view.mode === 'air'; for (const [e, x, y, z] of TAGS) { const p = show && view.spot(x, y, z); e.hidden = !p; if (p) p[0] = Math.max(e.offsetWidth / 2 + 8, Math.min(view.w - e.offsetWidth / 2 - 8, p[0])); if (p) e.style.transform = `translate(${(p[0]).toFixed(1)}px,${(p[1] - 14).toFixed(1)}px) translate(-50%,-100%)`; }
+}
+const script = s => new Promise((ok, no) => { const e = document.createElement('script'); e.src = s; e.onload = ok; e.onerror = no; document.head.append(e); }), bar = p => $('bar').style.setProperty('--p', p);
+(async () => {
+  try {
+    await Promise.all([script('assets/place.js').then(() => bar(.3)), script('../assets/cars.js'), script('../assets/person.js')]); for (let i = 0; i < 600; i++) fleet.step(.05); view = new HubView(cv, L, { low, hq: q.has('hq') }); view.speed = 1; self.HUB = { view, fleet, setView }; await view.load(p => bar(.4 + p * .6)); if (q.get('v')) setView(q.get('v')); requestAnimationFrame(frame); setTimeout(() => $('load').classList.add('off'), 150);
+  } catch (e) { console.error(e); $('loadT').textContent = '3D 화면을 열지 못했습니다. 브라우저의 WebGL 설정을 확인해 주세요'; $('bar').remove(); }
+})();
+</script>
+</body>
+</html>

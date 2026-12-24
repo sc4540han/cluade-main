@@ -1,0 +1,5 @@
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {simplify,weld,textureCompress,prune,dedup,flatten,join,getBounds} from '@gltf-transform/functions';import {MeshoptSimplifier} from 'meshoptimizer';import sharp from 'sharp';import fs from 'fs';
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS),out={};
+for(let i=3;i<process.argv.length;i+=3){const [k,f,r]=process.argv.slice(i,i+3),d=await io.read(f);await d.transform(dedup(),flatten(),join(),weld(),simplify({simplifier:MeshoptSimplifier,ratio:+r,error:.01}),textureCompress({encoder:sharp,targetFormat:'webp',resize:[384,384],quality:82}),prune());
+let t=0;for(const m of d.getRoot().listMeshes())for(const p of m.listPrimitives())t+=p.getIndices().getCount()/3;const b=await io.writeBinary(d);out[k]=Buffer.from(b).toString('base64');console.log(k,t|0,b.length,JSON.stringify(getBounds(d.getRoot().listScenes()[0])))}
+fs.writeFileSync(process.argv[2],'(self.ASSETS=self.ASSETS||{}).props='+JSON.stringify(out)+';\n');

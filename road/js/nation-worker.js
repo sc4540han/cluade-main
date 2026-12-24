@@ -1,0 +1,13 @@
+/* 전국 자료를 다루는 작업 스레드: 조각 읽기, 길찾기, 도로망 만들기, 풍경 정점 만들기를 화면과 따로 한다 */
+importScripts('core.js', 'nation.js', 'netgen.js', 'hway.js', 'guide.js', 'cells.js');
+const DIR = '../assets/kr/', io = { text: async f => { for (let k = 0; ; k++) try { const r = await fetch(DIR + f); if (!r.ok) throw new Error(r.status); return await r.text(); } catch (e) { if (k > 3) throw new Error('지도 조각을 읽지 못했습니다: ' + f); await new Promise(q => setTimeout(q, 400 * (k + 1))); } }, inflate: async s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } };
+const G = new Guide(io), CL = new Cells(G.N, G.gen); let chain = Promise.resolve();
+const bufs = o => { const s = new Set(); const go = v => { if (ArrayBuffer.isView(v)) s.add(v.buffer); else if (Array.isArray(v) && v.length < 9) v.forEach(go); }; for (const k in o) go(o[k]); return [...s]; };
+const F = {
+  open: async () => { await G.open(); const g = G.N.G; return { x: Float32Array.from(g.x), y: Float32Array.from(g.y), a: Int32Array.from(g.a), b: Int32Array.from(g.b), at: g.at.slice(), nm: Int32Array.from(g.nm), names: g.names }; },
+  places: async () => { const q = new Nation.In(await io.inflate(await io.text('places.txt'))); return { n: q.list(), k: q.raw().slice(), pi: q.cum(), p: q.list(), x: q.cum(), y: q.cum() }; },
+  near: ([x, y]) => G.near(x, y), plan: ([a, b]) => { CL.base.clear(); return G.plan(a, b); }, peek: ([a, b]) => G.peek(a, b), window: async ([S, org, full]) => { if (full) G.sent.clear(); const M = await G.window(S); return M && G.slim(M, org); },
+  cell: async ([x, y]) => { await G.N.around(x * 250 + 125, y * 250 + 125, 700); return CL.cell(x, y); }, high: ([i]) => Hway.make(G, G.r.runs[i]),
+  lines: async ([tx, ty]) => { const T = await G.N.need(tx, ty); if (!T) return null; const o = {}; for (let i = 0; i < T.ne; i++) { const c = T.c1[i] & 15; (o[c] = o[c] || []).push(i); } return Object.fromEntries(Object.entries(o).map(([c, l]) => { let n = 0; for (const i of l) n += T.o[i + 1] - T.o[i] - 1; const P = new Float32Array(n * 4); let k = 0; for (const i of l) for (let j = T.o[i]; j < T.o[i + 1] - 1; j++) P.set([T.P[2 * j], T.P[2 * j + 1], T.P[2 * j + 2], T.P[2 * j + 3]], 4 * k++); return [c, P]; })); }
+};
+onmessage = e => { const { id, f, a } = e.data; chain = chain.then(() => F[f](a)).then(r => postMessage({ id, r }, r && f !== 'near' && f !== 'plan' && f !== 'peek' ? bufs(r) : []), x => postMessage({ id, err: x.message || String(x) })); };
